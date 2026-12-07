@@ -1,0 +1,8 @@
+const fs=require('fs');eval(fs.readFileSync(process.argv[2],'utf8')+`
+for(const n of [1,2,3])for(const diff of [0,1,2]){let c={},cl1=0,fr=0,tot=0,ot=0;onEv=a=>{if(a[0]=='shot'){if(a[2]!=3)c.shot=(c.shot||0)+1}else c[a[0]]=(c[a[0]]||0)+1};
+const N=10;for(let i=0;i<N;i++){const r=[];for(let t=0;t<2;t++)for(let j=0;j<n;j++)r.push({c:Math.floor(Math.random()*6),team:t,name:'b',bot:1});newMatch({time:150,goals:0,goalies:1,map:i%5==4?1:i%5==3?2:0,diff},r);let s=0;
+while(M.ph!='end'&&s++<40000){step(1/60);if(M.ph=='play'){for(const t of [0,1]){const o=-atkDir(t);if(M.puck.z*o>GL*.45){fr++;if(M.ps.filter(p=>p.team==t&&hyp(p.x,p.z-o*GL)<6).length>=2)cl1++}}}if(!isFinite(M.puck.x))throw 1}
+if(s>=40000)c.stuck=(c.stuck||0)+1;tot+=M.sc[0]+M.sc[1];ot+=M.ot}
+const f=k=>((c[k]||0)/N).toFixed(1);console.log(n+'v'+n,'d'+diff,'goals',(tot/N).toFixed(1),'shots',f('shot'),'saves',f('save'),'blocks',f('block'),'steals',f('steal'),'clogged%',(100*cl1/fr).toFixed(0),'ot',ot,'stuck',c.stuck||0)}
+// clean shot tests
+for(const diff of [0,1,2]){let o=[];for(const [nm,v,hot] of [['wrist',.66,0],['slap',.95,0],['perfect',1.15,1]])for(const dist of [6,10,15])for(const x of [0,5]){let g=0,N=60;for(let i=0;i<N;i++){newMatch({time:0,goals:0,goalies:1,map:0,diff},[{c:5,team:0,name:'a'}]);M.ph='play';const p=M.ps[0];p.x=x;p.z=-(GL-dist);M.puck.h=0;M.puck.x=x;M.puck.z=p.z-1;for(let k=0;k<50;k++){p.x=x;p.vx=0;p.vz=0;p.z=-(GL-dist);step(1/60)}const tx=(Math.random()<.5?-1:1)*(GW-.65)+rnd(.25,-.25);const[dx,dz]=norm(tx-M.puck.x,-GL-.3-M.puck.z);shoot(p,dx,dz,p.h.shot*v,hot);p.pcd=9;for(let k=0;k<70&&!M.sc[0];k++)step(1/60);g+=M.sc[0]?1:0}o.push(nm+dist+(x?'side':'mid')+':'+Math.round(g/N*100))}console.log('clean shots d'+diff,o.join(' '))}`)

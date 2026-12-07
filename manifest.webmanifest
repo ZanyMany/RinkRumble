@@ -1,0 +1,16 @@
+{
+  "name": "Rink Rumble",
+  "short_name": "Rink Rumble",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#163f70",
+  "theme_color": "#163f70",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
