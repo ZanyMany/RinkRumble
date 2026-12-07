@@ -31,6 +31,7 @@ A landscape 3D arcade hockey game for phone and PC. Play at https://zanymany.git
 
 - `node test/balance.js [games]`: bot matches, difficulty ladder, skater balance and shot success
 - `node test/drills.js`: drills, shootouts and custom rules
+- `node test/skills.js`: skill moves, and how much they help
 
 ## Online play
 

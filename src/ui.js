@@ -41,7 +41,8 @@ const quickDiff=()=>tro<30?0:tro<90?1:tro<200?2:3,base={map:0,goalies:1,fast:0,s
 const MODES={quick:()=>({...base,a:size,b:size,time:150,goals:5,diff:quickDiff()}),free:()=>({...base,a:1,b:0,time:0,goals:0,diff:1,stam:1,free:1}),
  so:()=>({...base,a:1,b:1,time:0,goals:0,diff:quickDiff(),mode:'so'}),cup:()=>({...base,a:3,b:3,time:120,goals:0,diff:cup}),
  snipe:()=>({...base,a:1,b:0,time:60,goals:0,diff:1,goalies:0,mode:'snipe'}),onet:()=>({...base,a:2,b:0,time:60,goals:0,diff:2,mode:'onet'})};
-function play(k){const cfg=MODES[k]();start(cfg,k,k==='onet'?[{c:hero,name:myName(),me:1,team:0,k:[look.stick,look.hat]},{c:3,name:'Feeder',team:0}]:undefined)}
+MODES.school=()=>({...MODES.free(),diff:0});
+function play(k){const cfg=MODES[k]();start(cfg,k,k==='onet'?[{c:hero,name:myName(),me:1,team:0,k:[look.stick,look.hat]},{c:3,name:'Feeder',team:0}]:undefined);if(k==='school'){M.sch=0;$('fp').classList.remove('on')}}
 // ----- cup -----
 const CUP=[['Puddle Pirates','Round 1'],['Frostbite Foxes','Quarter-final'],['Thunder Hooves','Semi-final'],['Golden Blades','Final']];
 function openCup(){const b=$('cupl');b.textContent='';CUP.forEach(([n,r],i)=>{const d=el('div','pl'+(i<cup?' done':i===cup?' now':''));d.append(el('span','',r+': '+n),el('span','',i<cup?'Won':DIFFS[i]));b.append(d)});$('cupn').textContent=life.cup?'Cups won: '+life.cup:'Beat four teams in a row, each tougher than the last. Lose and you start over.';$('cupgo').textContent='Play '+CUP[cup][1].toLowerCase();show('cup')}
@@ -52,6 +53,7 @@ function endMatch(){const m=M,w=M.win,a=myTeam(),kind=last?last.kind:'',cfg=M.cf
  else if(me&&!cfg.free){tally('m');if(won){tally('w');if(M.so)tally('sow')}
   if(kind==='quick'||kind==='so'){d=won?(kind==='so'?5:10):w<0?0:-Math.min(tro,kind==='so'?2:4)}
   if(kind==='cup'){if(won){d=10+cup*5;cup++;if(cup>3){cup=0;tally('cup');sub='You won the Rumble Cup!'}else sub='On to the '+CUP[cup][1].toLowerCase()}else{cup=0;sub='Knocked out of the Cup'}store.set('cup',cup)}
+  if(kind==='quick'&&me.hl){const b=Math.min(6,me.hl*2);d+=b;sub='Highlight bonus +'+b}
   tro+=d;store.set('tro',tro);checkNew()}
  title=title||(w<0?'Tie game':won?'Victory!':'Defeat');
  setTimeout(()=>{if(mode!=='match'||M!==m)return;show('hud','emod');$('eres').textContent=title;$('eres').style.color=won?'#ffd028':'#fff';
@@ -73,7 +75,7 @@ function openSettings(from){setBack=from;const o=$('sets');o.textContent='';
  const pick=(k,l,vs,f)=>optRow(o,l,vs,()=>set[k],v=>{set[k]=v;saveSet();if(f)f()});
  pick('zoom','Camera',[[0,'Close'],[1,'Normal'],[2,'Far']]);pick('gfx','Graphics',[[0,'Auto'],[1,'High'],[2,'Low']],()=>setQuality(set.gfx===2?0:2));pick('shake','Screen shake',OO);
  if(coarse)pick('btn','Button size',[[0,'Small'],[1,'Normal'],[2,'Large']]);
- else{const w=el('div','wide');w.append(el('div','lab','Keys (click one, then press a key)'));const g=el('div','grid');for(const k in KEYS0){const b=el('button','it');const draw=()=>{b.textContent='';b.append(el('b','',{up:'Up',left:'Left',down:'Down',right:'Right',pass:'Pass',deke:'Deke / burst',poke:'Poke check'}[k]),el('small','',rebind===b.fn&&b.fn?'Press a key…':set.keys[k].replace(/^Key|^Digit/,'')))};b.onclick=()=>{b.fn=code=>{rebind=null;if(code!=='Escape'){for(const q in set.keys)if(set.keys[q]===code)set.keys[q]=set.keys[k];set.keys[k]=code;saveSet()}openSettings(setBack)};rebind=b.fn;draw()};draw();g.append(b)}w.append(g);o.append(w)}
+ else{const w=el('div','wide');w.append(el('div','lab','Keys (click one, then press a key)'));const g=el('div','grid');for(const k in KEYS0){const b=el('button','it');const draw=()=>{b.textContent='';b.append(el('b','',{up:'Up',left:'Left',down:'Down',right:'Right',pass:'Pass',deke:'Deke / burst',poke:'Poke check',lift:'Aim high (hold)'}[k]),el('small','',rebind===b.fn&&b.fn?'Press a key…':set.keys[k].replace(/^Key|^Digit/,'')))};b.onclick=()=>{b.fn=code=>{rebind=null;if(code!=='Escape'){for(const q in set.keys)if(set.keys[q]===code)set.keys[q]=set.keys[k];set.keys[k]=code;saveSet()}openSettings(setBack)};rebind=b.fn;draw()};draw();g.append(b)}w.append(g);o.append(w)}
  show('setm')}
 $('nick').value=nick;$('nick').oninput=e=>{nick=e.target.value.replace(/[^\p{L}\p{N} _.-]/gu,'').slice(0,10).trim();store.set('nick',nick);sendMe()};
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('button')&&!e.target.closest('#prev,#next'))sfx.click()});
@@ -81,7 +83,7 @@ $('prev').onclick=()=>{hero=(hero+5)%6;homeHero();sfx.click()};$('next').onclick
 seg($('size'),[[1,'1v1'],[2,'2v2'],[3,'3v3']],()=>size,v=>{size=v;store.set('size',v)});
 $('play').onclick=()=>play('quick');$('bfree').onclick=()=>play('free');$('bso').onclick=()=>play('so');$('bcup').onclick=openCup;$('bsk').onclick=openSkills;$('bcus').onclick=openCustom;$('bfr').onclick=()=>show('friends');$('block').onclick=openLocker;$('bset').onclick=()=>openSettings('home');
 for(const b of document.querySelectorAll('.home'))b.onclick=()=>{nextGoal();show('home')};
-$('setb').onclick=()=>{rebind=null;setBack==='pmod'?show('hud','pmod'):show('home')};$('cupgo').onclick=()=>play('cup');$('gosn').onclick=()=>play('snipe');$('goot').onclick=()=>play('onet');
+$('setb').onclick=()=>{rebind=null;setBack==='pmod'?show('hud','pmod'):show('home')};$('cupgo').onclick=()=>play('cup');$('gosn').onclick=()=>play('snipe');$('gosc').onclick=()=>play('school');$('goot').onclick=()=>play('onet');
 $('cgo').onclick=()=>{if(net){show('lobby');drawLobby()}else start({...custom},'custom')};
 $('pause').onclick=()=>{if($('pmod').classList.contains('on'))return $('resume').click();paused=!net;letGo();$('ptitle').textContent=net?'Game menu':'Paused';$('restart').style.display=net||(last&&last.kind==='cup')?'none':'';show('hud','pmod')};
 $('resume').onclick=()=>{paused=false;lastT=0;show('hud')};$('pset').onclick=()=>openSettings('pmod');$('restart').onclick=()=>MODES[last.kind]?play(last.kind):start(last.cfg,last.kind);
