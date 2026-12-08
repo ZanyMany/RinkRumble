@@ -35,7 +35,7 @@ function segHit(o,r,s,e){const dx=s.x2-s.x1,dz=s.z2-s.z1,t=cl(((o.x-s.x1)*dx+(o.
 // Player fields the host sends to everyone online.
 const PF=['sup','fk','fkcd','edge','spn','sta','ch','dk','pk','slow','burst','g','as','tk','st','sog','pa','pc','pos','out'];
 function newPlayer(i,r){const h=HEROES[r.c]||HEROES[0];return{i,c:r.c,h,team:r.team,name:r.name,peer:r.peer||null,bot:!!r.bot,me:!!r.me,k:r.k||[0,0],
- x:0,z:0,vx:0,vz:0,fx:0,fz:atkDir(r.team),sta:2,ch:0,dk:0,dkr:0,pk:0,pkcd:0,slow:0,burst:0,rec:9,got:9,pcd:0,sw:0,call:0,out:0,sup:0,fk:0,fkcd:0,edge:0,spn:0,cutcd:0,spin:0,a0:null,nh:0,hl:0,hx:0,hz:0,
+ x:0,z:0,vx:0,vz:0,fx:0,fz:atkDir(r.team),sta:2,ch:0,dk:0,dkr:0,pk:0,pkcd:0,slow:0,burst:0,rec:9,got:9,pcd:0,sw:0,call:0,out:0,sup:0,fk:0,fkcd:0,edge:0,spn:0,cutcd:0,spin:0,a0:null,nh:0,hl:0,hx:0,hz:0,ix:0,iz:0,spT:0,
  in:{mx:0,mz:0,hold:0,ax:0,az:0},acts:[],th:rnd(.2),ai:{x:0,z:0},g:0,as:0,tk:0,st:0,sog:0,pa:0,pc:0,pos:0}}
 const newGoalie=t=>({team:t,x:0,z:-atkDir(t)*(GL-1),vx:0,vz:0,slow:0,lag:[],hold:0,sv:0,dn:0,j:0,n:0});
 function newMatch(cfg,roster){
@@ -76,21 +76,29 @@ function aimX(p,fx,fz,reach){const s=atkDir(p.team),dz=(s*GL-M.puck.z)*s;if(dz<.
 function shotPlan(p,ax,az,aimed,hi,sup){
  const ch=p.ch,ot=!sup&&p.rec<.45,perf=!sup&&ch>=PERF[0]&&ch<=PERF[1],over=!sup&&ch>OVER,snap=!sup&&!ot&&p.dkr>0&&ch<.5,s=atkDir(p.team),k=M.puck;
  const fx=aimed?ax:p.fx,fz=aimed?az:p.fz,x=aimX(p,fx,fz,aimed?2.6:4),foe=near(p,enemies(p),2.4);
- let v=sup?p.h.shot*.5+25:p.h.shot*(snap?.92:ot?.98:perf?1.06:over?.72:.66+.34*Math.min(1,ch));if(hi&&!sup)v*=.96;
+ let v=sup?p.h.shot*.5+25:p.h.shot*(snap?.92:ot?.98:perf?1.06:over?.72:.66+.34*Math.min(1,ch));if(hi&&!sup)v*=.96;if(!sup&&p.spin)v*=.8;
  const D=x===null?0:hyp(x-k.x,s*GL-k.z);
  const r=sup||perf?.12:over?1.5:.16+D*((41-p.h.shot)*.0011+(foe?.018:0)+(ot?.014:0));
  return{fx,fz,x,y:hi?1.22:.3,r,v,over,snap,kind:sup?4:ot?2:perf?1:0,curl:sup?0:curlOf(p),D}}
+// Where a curving puck crosses the goal line, stepped the same way the real one is.
+function crossing(a,v,c,s){const h=1/60;let x=M.puck.x,z=M.puck.z;for(let i=0;i<100;i++){a+=c*h;c*=Math.exp(-.8*h);v*=Math.exp(-.1*h);const nx=x+Math.sin(a)*v*h,nz=z+Math.cos(a)*v*h;if(nz*s>=GL){const t=(s*GL-z)/(nz-z);return x+(nx-x)*t}x=nx;z=nz}return null}
 // Solve the launch that lands on (tx,ty). A curve leaves wide and bends back to the same spot.
 function launch(pl,team,tx,ty){const k=M.puck,s=atkDir(team),v=pl.v*(M.cfg.fast?1.2:1);if(pl.x===null)return{a:Math.atan2(pl.fx,pl.fz),lift:1.2,curl:0,T:.5,v};
  const D=hyp(tx-k.x,s*GL-k.z),T=Math.max(.08,-Math.log(1-Math.min(.6,.1*D/v))/.1);
- return{a:Math.atan2(tx-k.x,s*GL-k.z)-pl.curl*T*.5*(1-.27*T),lift:D>24?2:cl((ty+11*T*T)/T,.5,9),curl:pl.curl,T,v}}
+ let a=Math.atan2(tx-k.x,s*GL-k.z);const curl=pl.curl*cl(7/(v*T*T),1,2.3); // swings out a bit over a stick-length, however far the shot
+ if(curl){a-=curl*T*.5;for(let n=0;n<6;n++){const x=crossing(a,v,curl,s);if(x===null)break;a+=Math.atan2(tx-k.x,s*GL-k.z)-Math.atan2(x-k.x,s*GL-k.z)}}
+ return{a,lift:D>24?2:cl((ty+11*T*T)/T,.5,9),curl,T:curl?T*1.25:T,v}}
 function fire(p,pl){const u=()=>cl(gauss()/1.6,-1,1),tx=pl.x+pl.r*u(),ty=pl.over?Math.max(.1,pl.y+1.3*u()):cl(pl.y+Math.min(pl.r*.6,.25)*u(),.08,1.45),l=launch(pl,p.team,tx,ty),a=l.a+(pl.x===null?.04*gauss():0);
- if(pl.snap&&pl.kind===0)move(p,8);if(l.curl)move(p,4);if(pl.kind===4)move(p,10);shoot(p,Math.sin(a),Math.cos(a),pl.v,pl.kind,l.lift,l.curl)}
+ if(pl.snap&&pl.kind===0)move(p,8);if(l.curl)move(p,4);if(pl.kind===4)move(p,10);shoot(p,Math.sin(a),Math.cos(a),pl.v,pl.kind,l.lift,l.curl);M.puck.tx=tx}
 // The flight a plan would take, for the aim display.
-function flight(pl,team){const l=launch(pl,team,pl.x,pl.y),k=M.puck,out=[],n=Math.min(60,Math.ceil(l.T*60));let x=k.x,z=k.z,y=.02,a=l.a,v=l.v,vy=l.lift,c=l.curl;for(let i=0;i<n;i++){const h=1/60;x+=Math.sin(a)*v*h;z+=Math.cos(a)*v*h;vy-=22*h;y=Math.max(.02,y+vy*h);a+=c*h;c*=Math.exp(-.8*h);v*=Math.exp(-.1*h);out.push([x,y,z])}return out}
-// Sweep your aim while winding up to put spin on the shot; it bends the way you swept, and still lands on the same spot.
-const curlOf=p=>Math.abs(p.spin)>.6?Math.sign(p.spin)*cl((Math.abs(p.spin)-.2)*1.8,.7,1.4):0,wrap=a=>((a+Math.PI*3)%TAU+TAU)%TAU-Math.PI;
-function aimSpin(p,dt){const I=p.in;if(!I.hold||M.puck.h!==p.i||hyp(I.ax,I.az)<.1){if(!I.hold)p.a0=null;return}const a=Math.atan2(I.ax,I.az);p.spin*=Math.exp(-3.2*dt);if(p.a0!==null)p.spin+=wrap(a-p.a0);p.a0=a}
+function flight(pl,team){const l=launch(pl,team,pl.x,pl.y),k=M.puck,out=[],n=Math.min(60,Math.ceil(l.T*60));let x=k.x,z=k.z,y=.02,a=l.a,v=l.v,vy=l.lift,c=l.curl;for(let i=0;i<n;i++){const h=1/60;a+=c*h;c*=Math.exp(-.8*h);v*=Math.exp(-.1*h);x+=Math.sin(a)*v*h;z+=Math.cos(a)*v*h;vy-=22*h;y=Math.max(.02,y+vy*h);out.push([x,y,z]);if(z*atkDir(team)>=GL)break}return out}
+// Flick the movement stick sideways while winding up and the puck swings out that way, then bends back to the same spot.
+const curlOf=p=>cl(p.spin,-1,1),wrap=a=>((a+Math.PI*3)%TAU+TAU)%TAU-Math.PI;
+function aimSpin(p,dt){const I=p.in,jx=I.mx-p.ix,jz=I.mz-p.iz,f=1-Math.exp(-7*dt);p.ix+=jx*f;p.iz+=jz*f; // jx,jz: how suddenly the stick just moved
+ if(!I.hold||p.bot||M.puck.h!==p.i){p.spT=0;return}
+ const a=hyp(I.ax,I.az)>.1?Math.atan2(I.ax,I.az):Math.atan2(p.fx,p.fz),sx=Math.cos(a),sz=-Math.sin(a),jerk=jx*sx+jz*sz,now=I.mx*sx+I.mz*sz;
+ if(Math.abs(jerk)>.6&&Math.abs(now)>.55&&jerk*now>0){p.spin=now>0?-1:1;p.spT=1.3}
+ else if(p.spT>0&&(p.spT-=dt)<=0)p.spin=0}
 // Skill moves, remembered for a few seconds so a goal can be called a highlight.
 const MOVES=['Juke','Spin-o-rama','Nutmeg','Fake','Curve','Top shelf','Ankle breaker','Cutback','Snap shot','Five-hole','Super shot'];
 function move(p,id){M.mv.push([p.i,id,M.t]);if(M.mv.length>12)M.mv.shift();p.st+=.1;if(id!==10&&!(id===7&&M.t-(p.lc??-9)<4))charge(p,id===6?.16:.09);if(id===7)p.lc=M.t;ev('move',p.i,id)}
@@ -193,7 +201,7 @@ function puckStep(dt){const k=M.puck,kr=M.cfg.puck===1?KR*2.1:KR,rest=M.cfg.puck
  if(k.hot>0)k.hot-=dt;if(k.sh>0)k.sh-=dt;if(k.nm>0)k.nm-=dt;
  if(k.h>=0){carry(k,dt);if(k.h>=0&&inNet(k))goal(k.z<0?0:1);return}
  const fr=Math.exp(-(k.y>.1?.1:.42)*dt);k.vx*=fr;k.vz*=fr;
- if(k.curl){if(k.sh<=0)k.curl=0;else{const c=Math.cos(k.curl*dt),n=Math.sin(k.curl*dt),x=k.vx*c+k.vz*n;k.vz=k.vz*c-k.vx*n;k.vx=x;k.curl*=Math.exp(-.8*dt)}}
+ if(k.curl){if(k.sh<=0||Math.abs(k.z)>GL)k.curl=0;else{const c=Math.cos(k.curl*dt),n=Math.sin(k.curl*dt),x=k.vx*c+k.vz*n;k.vz=k.vz*c-k.vx*n;k.vx=x;k.curl*=Math.exp(-.8*dt)}}
  const N=4,h=dt/N;
  for(let i=0;i<N;i++){
   const z0=k.z,y0=k.y;k.x+=k.vx*h;k.z+=k.vz*h;

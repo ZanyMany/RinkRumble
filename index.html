@@ -83,7 +83,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--y);touch-action:none
 <div id="friends" class="scr sheet"><h2 class="t">Play with friends</h2><p class="hint">Everyone opens the Claude version of this game on their own device, signed in. Invite them from its Share menu first.</p><div class="cols"><div class="card"><b>Start a game</b><p>You get a code to share. Your device runs the match, so keep it open.</p><button class="bt y" id="fhost">Host a game</button></div><div class="card"><b>Join a game</b><p>Type the host’s 4-letter code. You can rejoin with the same code.</p><div class="row"><input id="jc" maxlength="4" placeholder="Code" aria-label="Game code" autocomplete="off"><button class="bt y" id="fjoin">Join</button></div></div></div><div class="row foot"><button class="bt home" id="fback" data-esc>Back</button></div></div>
 <div id="lobby" class="scr sheet"><div class="t" id="code"></div><p class="hint" id="lh" style="text-align:center"></p><div class="cols"><div><div class="lab">Blue team</div><div id="pl0"></div></div><div><div class="lab">Red team</div><div id="pl1"></div></div></div><div class="row foot"><button class="bt" id="lback">Leave</button><button class="bt" id="lteam">Switch team</button><button class="bt" id="lset">Match settings</button><button class="bt y" id="lgo">Start</button></div></div>
 <div id="hud" class="scr"><div class="sb"><i id="s0">0</i><b id="clk">0:00</b><i id="s1">0</i></div><div id="sub"></div><button class="bt" id="pause" aria-label="Pause">II</button><div id="fp"><button class="bt" id="fpr">Reset puck</button><button class="bt" id="fpg">Goalies: on</button><button class="bt" id="fpm">+ Teammate</button><button class="bt" id="fpb">+ Rival</button><button class="bt" id="fpx">Remove bot</button><button class="bt" id="fpd"></button></div><div id="toast" class="t" role="status"></div></div>
-<div id="pmod" class="scr mod"><div class="box"><div class="t" id="ptitle">Paused</div><div class="help"><b>Shoot:</b> hold to wind up, let go in the green. Drag to aim. Right after a pass it’s a one-timer. <b>Pass:</b> goes to the green ring. <b>Deke:</b> sideways jukes, backward spins, straight at a defender nutmegs. <b>Fake:</b> tap it, then your next Shoot is a fake. <b>Super:</b> fills as you make plays; drag to aim a huge shot. <b>Poke:</b> a miss slows you.</div><button class="bt y" id="resume" data-esc>Resume</button><div class="row"><button class="bt" id="restart">Restart</button><button class="bt" id="pset">Settings</button><button class="bt r" id="quit">Quit</button></div></div></div>
+<div id="pmod" class="scr mod"><div class="box"><div class="t" id="ptitle">Paused</div><div class="help"><b>Shoot:</b> hold to wind up, let go in the green. Drag to aim. Flick the left stick sideways to curve it. Right after a pass it’s a one-timer. <b>Pass:</b> goes to the green ring. <b>Deke:</b> sideways jukes, backward spins, straight at a defender nutmegs. <b>Fake:</b> tap it, then your next Shoot is a fake. <b>Super:</b> fills as you make plays; drag to aim a huge shot. <b>Poke:</b> a miss slows you.</div><button class="bt y" id="resume" data-esc>Resume</button><div class="row"><button class="bt" id="restart">Restart</button><button class="bt" id="pset">Settings</button><button class="bt r" id="quit">Quit</button></div></div></div>
 <div id="emod" class="scr mod"><div class="box"><div class="t" id="eres"></div><div id="esub" class="c"></div><div id="erew" class="c"></div><table id="etab"></table><div id="eteam" class="c s"></div><div class="row"><button class="bt" id="emenu">Menu</button><button class="bt" id="elob">Lobby</button><button class="bt y" id="again">Play again</button></div></div></div>
 <div id="msg" role="status"></div></div>
 <script src="three.min.js"></script><script>
@@ -126,7 +126,7 @@ function segHit(o,r,s,e){const dx=s.x2-s.x1,dz=s.z2-s.z1,t=cl(((o.x-s.x1)*dx+(o.
 // Player fields the host sends to everyone online.
 const PF=['sup','fk','fkcd','edge','spn','sta','ch','dk','pk','slow','burst','g','as','tk','st','sog','pa','pc','pos','out'];
 function newPlayer(i,r){const h=HEROES[r.c]||HEROES[0];return{i,c:r.c,h,team:r.team,name:r.name,peer:r.peer||null,bot:!!r.bot,me:!!r.me,k:r.k||[0,0],
- x:0,z:0,vx:0,vz:0,fx:0,fz:atkDir(r.team),sta:2,ch:0,dk:0,dkr:0,pk:0,pkcd:0,slow:0,burst:0,rec:9,got:9,pcd:0,sw:0,call:0,out:0,sup:0,fk:0,fkcd:0,edge:0,spn:0,cutcd:0,spin:0,a0:null,nh:0,hl:0,hx:0,hz:0,
+ x:0,z:0,vx:0,vz:0,fx:0,fz:atkDir(r.team),sta:2,ch:0,dk:0,dkr:0,pk:0,pkcd:0,slow:0,burst:0,rec:9,got:9,pcd:0,sw:0,call:0,out:0,sup:0,fk:0,fkcd:0,edge:0,spn:0,cutcd:0,spin:0,a0:null,nh:0,hl:0,hx:0,hz:0,ix:0,iz:0,spT:0,
  in:{mx:0,mz:0,hold:0,ax:0,az:0},acts:[],th:rnd(.2),ai:{x:0,z:0},g:0,as:0,tk:0,st:0,sog:0,pa:0,pc:0,pos:0}}
 const newGoalie=t=>({team:t,x:0,z:-atkDir(t)*(GL-1),vx:0,vz:0,slow:0,lag:[],hold:0,sv:0,dn:0,j:0,n:0});
 function newMatch(cfg,roster){
@@ -167,21 +167,29 @@ function aimX(p,fx,fz,reach){const s=atkDir(p.team),dz=(s*GL-M.puck.z)*s;if(dz<.
 function shotPlan(p,ax,az,aimed,hi,sup){
  const ch=p.ch,ot=!sup&&p.rec<.45,perf=!sup&&ch>=PERF[0]&&ch<=PERF[1],over=!sup&&ch>OVER,snap=!sup&&!ot&&p.dkr>0&&ch<.5,s=atkDir(p.team),k=M.puck;
  const fx=aimed?ax:p.fx,fz=aimed?az:p.fz,x=aimX(p,fx,fz,aimed?2.6:4),foe=near(p,enemies(p),2.4);
- let v=sup?p.h.shot*.5+25:p.h.shot*(snap?.92:ot?.98:perf?1.06:over?.72:.66+.34*Math.min(1,ch));if(hi&&!sup)v*=.96;
+ let v=sup?p.h.shot*.5+25:p.h.shot*(snap?.92:ot?.98:perf?1.06:over?.72:.66+.34*Math.min(1,ch));if(hi&&!sup)v*=.96;if(!sup&&p.spin)v*=.8;
  const D=x===null?0:hyp(x-k.x,s*GL-k.z);
  const r=sup||perf?.12:over?1.5:.16+D*((41-p.h.shot)*.0011+(foe?.018:0)+(ot?.014:0));
  return{fx,fz,x,y:hi?1.22:.3,r,v,over,snap,kind:sup?4:ot?2:perf?1:0,curl:sup?0:curlOf(p),D}}
+// Where a curving puck crosses the goal line, stepped the same way the real one is.
+function crossing(a,v,c,s){const h=1/60;let x=M.puck.x,z=M.puck.z;for(let i=0;i<100;i++){a+=c*h;c*=Math.exp(-.8*h);v*=Math.exp(-.1*h);const nx=x+Math.sin(a)*v*h,nz=z+Math.cos(a)*v*h;if(nz*s>=GL){const t=(s*GL-z)/(nz-z);return x+(nx-x)*t}x=nx;z=nz}return null}
 // Solve the launch that lands on (tx,ty). A curve leaves wide and bends back to the same spot.
 function launch(pl,team,tx,ty){const k=M.puck,s=atkDir(team),v=pl.v*(M.cfg.fast?1.2:1);if(pl.x===null)return{a:Math.atan2(pl.fx,pl.fz),lift:1.2,curl:0,T:.5,v};
  const D=hyp(tx-k.x,s*GL-k.z),T=Math.max(.08,-Math.log(1-Math.min(.6,.1*D/v))/.1);
- return{a:Math.atan2(tx-k.x,s*GL-k.z)-pl.curl*T*.5*(1-.27*T),lift:D>24?2:cl((ty+11*T*T)/T,.5,9),curl:pl.curl,T,v}}
+ let a=Math.atan2(tx-k.x,s*GL-k.z);const curl=pl.curl*cl(7/(v*T*T),1,2.3); // swings out a bit over a stick-length, however far the shot
+ if(curl){a-=curl*T*.5;for(let n=0;n<6;n++){const x=crossing(a,v,curl,s);if(x===null)break;a+=Math.atan2(tx-k.x,s*GL-k.z)-Math.atan2(x-k.x,s*GL-k.z)}}
+ return{a,lift:D>24?2:cl((ty+11*T*T)/T,.5,9),curl,T:curl?T*1.25:T,v}}
 function fire(p,pl){const u=()=>cl(gauss()/1.6,-1,1),tx=pl.x+pl.r*u(),ty=pl.over?Math.max(.1,pl.y+1.3*u()):cl(pl.y+Math.min(pl.r*.6,.25)*u(),.08,1.45),l=launch(pl,p.team,tx,ty),a=l.a+(pl.x===null?.04*gauss():0);
- if(pl.snap&&pl.kind===0)move(p,8);if(l.curl)move(p,4);if(pl.kind===4)move(p,10);shoot(p,Math.sin(a),Math.cos(a),pl.v,pl.kind,l.lift,l.curl)}
+ if(pl.snap&&pl.kind===0)move(p,8);if(l.curl)move(p,4);if(pl.kind===4)move(p,10);shoot(p,Math.sin(a),Math.cos(a),pl.v,pl.kind,l.lift,l.curl);M.puck.tx=tx}
 // The flight a plan would take, for the aim display.
-function flight(pl,team){const l=launch(pl,team,pl.x,pl.y),k=M.puck,out=[],n=Math.min(60,Math.ceil(l.T*60));let x=k.x,z=k.z,y=.02,a=l.a,v=l.v,vy=l.lift,c=l.curl;for(let i=0;i<n;i++){const h=1/60;x+=Math.sin(a)*v*h;z+=Math.cos(a)*v*h;vy-=22*h;y=Math.max(.02,y+vy*h);a+=c*h;c*=Math.exp(-.8*h);v*=Math.exp(-.1*h);out.push([x,y,z])}return out}
-// Sweep your aim while winding up to put spin on the shot; it bends the way you swept, and still lands on the same spot.
-const curlOf=p=>Math.abs(p.spin)>.6?Math.sign(p.spin)*cl((Math.abs(p.spin)-.2)*1.8,.7,1.4):0,wrap=a=>((a+Math.PI*3)%TAU+TAU)%TAU-Math.PI;
-function aimSpin(p,dt){const I=p.in;if(!I.hold||M.puck.h!==p.i||hyp(I.ax,I.az)<.1){if(!I.hold)p.a0=null;return}const a=Math.atan2(I.ax,I.az);p.spin*=Math.exp(-3.2*dt);if(p.a0!==null)p.spin+=wrap(a-p.a0);p.a0=a}
+function flight(pl,team){const l=launch(pl,team,pl.x,pl.y),k=M.puck,out=[],n=Math.min(60,Math.ceil(l.T*60));let x=k.x,z=k.z,y=.02,a=l.a,v=l.v,vy=l.lift,c=l.curl;for(let i=0;i<n;i++){const h=1/60;a+=c*h;c*=Math.exp(-.8*h);v*=Math.exp(-.1*h);x+=Math.sin(a)*v*h;z+=Math.cos(a)*v*h;vy-=22*h;y=Math.max(.02,y+vy*h);out.push([x,y,z]);if(z*atkDir(team)>=GL)break}return out}
+// Flick the movement stick sideways while winding up and the puck swings out that way, then bends back to the same spot.
+const curlOf=p=>cl(p.spin,-1,1),wrap=a=>((a+Math.PI*3)%TAU+TAU)%TAU-Math.PI;
+function aimSpin(p,dt){const I=p.in,jx=I.mx-p.ix,jz=I.mz-p.iz,f=1-Math.exp(-7*dt);p.ix+=jx*f;p.iz+=jz*f; // jx,jz: how suddenly the stick just moved
+ if(!I.hold||p.bot||M.puck.h!==p.i){p.spT=0;return}
+ const a=hyp(I.ax,I.az)>.1?Math.atan2(I.ax,I.az):Math.atan2(p.fx,p.fz),sx=Math.cos(a),sz=-Math.sin(a),jerk=jx*sx+jz*sz,now=I.mx*sx+I.mz*sz;
+ if(Math.abs(jerk)>.6&&Math.abs(now)>.55&&jerk*now>0){p.spin=now>0?-1:1;p.spT=1.3}
+ else if(p.spT>0&&(p.spT-=dt)<=0)p.spin=0}
 // Skill moves, remembered for a few seconds so a goal can be called a highlight.
 const MOVES=['Juke','Spin-o-rama','Nutmeg','Fake','Curve','Top shelf','Ankle breaker','Cutback','Snap shot','Five-hole','Super shot'];
 function move(p,id){M.mv.push([p.i,id,M.t]);if(M.mv.length>12)M.mv.shift();p.st+=.1;if(id!==10&&!(id===7&&M.t-(p.lc??-9)<4))charge(p,id===6?.16:.09);if(id===7)p.lc=M.t;ev('move',p.i,id)}
@@ -284,7 +292,7 @@ function puckStep(dt){const k=M.puck,kr=M.cfg.puck===1?KR*2.1:KR,rest=M.cfg.puck
  if(k.hot>0)k.hot-=dt;if(k.sh>0)k.sh-=dt;if(k.nm>0)k.nm-=dt;
  if(k.h>=0){carry(k,dt);if(k.h>=0&&inNet(k))goal(k.z<0?0:1);return}
  const fr=Math.exp(-(k.y>.1?.1:.42)*dt);k.vx*=fr;k.vz*=fr;
- if(k.curl){if(k.sh<=0)k.curl=0;else{const c=Math.cos(k.curl*dt),n=Math.sin(k.curl*dt),x=k.vx*c+k.vz*n;k.vz=k.vz*c-k.vx*n;k.vx=x;k.curl*=Math.exp(-.8*dt)}}
+ if(k.curl){if(k.sh<=0||Math.abs(k.z)>GL)k.curl=0;else{const c=Math.cos(k.curl*dt),n=Math.sin(k.curl*dt),x=k.vx*c+k.vz*n;k.vz=k.vz*c-k.vx*n;k.vx=x;k.curl*=Math.exp(-.8*dt)}}
  const N=4,h=dt/N;
  for(let i=0;i<N;i++){
   const z0=k.z,y0=k.y;k.x+=k.vx*h;k.z+=k.vz*h;
@@ -363,7 +371,7 @@ function drillGoal(k){const d=M.dr;let n=0;k.h=-1;
 // ===== GOALIES AND BOTS =====
 // Difficulty (0 Rookie .. 3 Elite) changes how fast and how well they read the play. Bots skate, wind up,
 // aim and tire under exactly the same rules as people.
-const AI={pick:[0,.1,.25,.45],think:[.36,.26,.17,.11],noise:[.34,.2,.1,.04],wind:[.42,.28,.15,.08],aim:[.12,.08,.055,.03],poke:[.08,.11,.14,.17],deke:[.1,.25,.42,.6],speed:[.9,.96,1,1],
+const AI={bend:[.3,.4,.55,.65],pick:[0,.1,.25,.45],think:[.36,.26,.17,.11],noise:[.34,.2,.1,.04],wind:[.42,.28,.15,.08],aim:[.12,.08,.055,.03],poke:[.08,.11,.14,.17],deke:[.1,.25,.42,.6],speed:[.9,.96,1,1],
  glag:[13,11,9,7],gspd:[5.2,6,6.9,7.8]};
 function goalie(g,dt){const k=M.puck,D=M.cfg.diff,s=-atkDir(g.team);
  g.lag.push([k.x,k.z,k.vx,k.vz,k.h]);const n=AI.glag[D]+g.j;while(g.lag.length>n)g.lag.shift();const[px,pz,vx,vz,h]=g.lag[0];
@@ -372,7 +380,7 @@ function goalie(g,dt){const k=M.puck,D=M.cfg.diff,s=-atkDir(g.team);
  // stand on the line between the puck and the middle of the net, further out when the puck is far
  const cz=s*(GL+.5),[ux,uz]=norm(px,pz-cz);let tx=ux*(out+.5),tz=cz+uz*(out+.5);
  if(behind){tx=Math.sign(px)*cl(Math.abs(px),0,GW-.7);tz=s*(GL-.7)}
- else if(h<0&&vz*s>11){const t=(g.z-pz)/vz;if(t>-.05){const cx=px+vx*t;if(Math.abs(cx)<GW+1.2)tx=cx}} // read the shot
+ else if(h<0&&vz*s>11){const t=(g.z-pz)/vz;if(t>-.05){let cx=px+vx*t;if(k.curl)cx+=(k.tx-cx)*AI.bend[D];if(Math.abs(cx)<GW+3)tx=cx}} // read the shot
  tx=cl(tx,-GW+.65,GW-.65);tz=s*cl(tz*s,GL-2.4,GL-.65);
  const sp=AI.gspd[D]*(g.slow>0?.45:1)*(g.dn>0?.6:1),want=Math.abs(tx-g.x)<.06?0:cl((tx-g.x)*10,-sp,sp);
  g.vx+=cl(want-g.vx,-75*dt,75*dt);g.x+=g.vx*dt;g.vz=cl((tz-g.z)*5,-3.2,3.2);g.z+=g.vz*dt;
@@ -729,7 +737,7 @@ const EV={
 const ripple=(v,s)=>{const n=netG[(s??Math.sign(M.puck.z))<0?0:1];n.userData.t=Math.max(n.userData.t,v)};
 onEv=a=>{if(M&&M.ps.length&&EV[a[0]]&&Object.prototype.hasOwnProperty.call(EV,a[0]))EV[a[0]](...a.slice(1))};
 // Move School: learn each skill by doing it
-const SCHOOL=[[[0,6],'Juke: while skating with the puck, push the stick sideways and tap Deke','Juke: while skating with the puck, steer sideways and press Shift'],[[1],'Spin: pull the stick backward and tap Deke','Spin: steer backward and press Shift'],[[7],'Cutback: at full speed, flick the stick the opposite way','Cutback: at full speed, switch to the opposite direction'],[[3],'Fake: tap the green Fake button, then tap Shoot','Fake: press R, then left click'],[[4],'Curve: hold Shoot, swipe your aim fast to one side, let go while the dots bend','Curve: hold left click, sweep the mouse fast, let go while the dots bend'],[[5],'Top shelf: hold Shoot, drag far until it says High, and score','Top shelf: hold Q while you shoot, and score up high'],[[10],'Super: once the yellow button fills, drag it to aim and let go','Super: once it is charged, aim with the mouse and press F']];
+const SCHOOL=[[[0,6],'Juke: while skating with the puck, push the stick sideways and tap Deke','Juke: while skating with the puck, steer sideways and press Shift'],[[1],'Spin: pull the stick backward and tap Deke','Spin: steer backward and press Shift'],[[7],'Cutback: at full speed, flick the stick the opposite way','Cutback: at full speed, switch to the opposite direction'],[[3],'Fake: tap the green Fake button, then tap Shoot','Fake: press R, then left click'],[[4],'Curve: hold Shoot, then flick the left stick up or down, and let go','Curve: hold left click, tap W or S to bend it, and let go'],[[5],'Top shelf: hold Shoot, drag far until it says High, and score','Top shelf: hold Q while you shoot, and score up high'],[[10],'Super: once the yellow button fills, drag it to aim and let go','Super: once it is charged, aim with the mouse and press F']];
 function school(id){if(!M||M.sch===undefined||M.sch>=SCHOOL.length)return;if(SCHOOL[M.sch][0].includes(id)){M.sch++;sfx.unlock();toast('Nice!',M.sch<SCHOOL.length?'':'You know every move','#ffd028',1100)}}
 // first-time tips, shown a couple of times and never again
 let tips=store.get('tips',0)|0;function hint(){if(tips>=3||M.cfg.mode)return;tips++;store.set('tips',tips);msg(touch?['Hold Shoot, then let go when the ring is in the green.','Green ring on a teammate: tap Pass to hit them.','Deke hops you past a defender reaching for the puck.'][tips-1]:['Hold left click, then let go when the ring is in the green.','Green ring on a teammate: press Space to pass.','Shift dekes past a defender reaching for the puck.'][tips-1],5000)}

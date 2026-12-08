@@ -1,7 +1,7 @@
 // ===== GOALIES AND BOTS =====
 // Difficulty (0 Rookie .. 3 Elite) changes how fast and how well they read the play. Bots skate, wind up,
 // aim and tire under exactly the same rules as people.
-const AI={pick:[0,.1,.25,.45],think:[.36,.26,.17,.11],noise:[.34,.2,.1,.04],wind:[.42,.28,.15,.08],aim:[.12,.08,.055,.03],poke:[.08,.11,.14,.17],deke:[.1,.25,.42,.6],speed:[.9,.96,1,1],
+const AI={bend:[.3,.4,.55,.65],pick:[0,.1,.25,.45],think:[.36,.26,.17,.11],noise:[.34,.2,.1,.04],wind:[.42,.28,.15,.08],aim:[.12,.08,.055,.03],poke:[.08,.11,.14,.17],deke:[.1,.25,.42,.6],speed:[.9,.96,1,1],
  glag:[13,11,9,7],gspd:[5.2,6,6.9,7.8]};
 function goalie(g,dt){const k=M.puck,D=M.cfg.diff,s=-atkDir(g.team);
  g.lag.push([k.x,k.z,k.vx,k.vz,k.h]);const n=AI.glag[D]+g.j;while(g.lag.length>n)g.lag.shift();const[px,pz,vx,vz,h]=g.lag[0];
@@ -10,7 +10,7 @@ function goalie(g,dt){const k=M.puck,D=M.cfg.diff,s=-atkDir(g.team);
  // stand on the line between the puck and the middle of the net, further out when the puck is far
  const cz=s*(GL+.5),[ux,uz]=norm(px,pz-cz);let tx=ux*(out+.5),tz=cz+uz*(out+.5);
  if(behind){tx=Math.sign(px)*cl(Math.abs(px),0,GW-.7);tz=s*(GL-.7)}
- else if(h<0&&vz*s>11){const t=(g.z-pz)/vz;if(t>-.05){const cx=px+vx*t;if(Math.abs(cx)<GW+1.2)tx=cx}} // read the shot
+ else if(h<0&&vz*s>11){const t=(g.z-pz)/vz;if(t>-.05){let cx=px+vx*t;if(k.curl)cx+=(k.tx-cx)*AI.bend[D];if(Math.abs(cx)<GW+3)tx=cx}} // read the shot
  tx=cl(tx,-GW+.65,GW-.65);tz=s*cl(tz*s,GL-2.4,GL-.65);
  const sp=AI.gspd[D]*(g.slow>0?.45:1)*(g.dn>0?.6:1),want=Math.abs(tx-g.x)<.06?0:cl((tx-g.x)*10,-sp,sp);
  g.vx+=cl(want-g.vx,-75*dt,75*dt);g.x+=g.vx*dt;g.vz=cl((tz-g.z)*5,-3.2,3.2);g.z+=g.vz*dt;
