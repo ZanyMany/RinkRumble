@@ -1,8 +1,8 @@
 // ===== GOALIES AND BOTS =====
 // Difficulty (0 Rookie .. 3 Elite) changes how fast and how well they read the play. Bots skate, wind up,
 // aim and tire under exactly the same rules as people.
-const AI={think:[.36,.26,.17,.11],noise:[.34,.2,.1,.04],wind:[.42,.28,.15,.08],aim:[.1,.065,.035,.015],poke:[.08,.11,.14,.17],deke:[.1,.25,.42,.6],speed:[.9,.96,1,1],
- glag:[9,7,5,4],gspd:[6,7.1,8.3,9.2]};
+const AI={pick:[0,.1,.25,.45],think:[.36,.26,.17,.11],noise:[.34,.2,.1,.04],wind:[.42,.28,.15,.08],aim:[.12,.08,.055,.03],poke:[.08,.11,.14,.17],deke:[.1,.25,.42,.6],speed:[.9,.96,1,1],
+ glag:[13,11,9,7],gspd:[5.2,6,6.9,7.8]};
 function goalie(g,dt){const k=M.puck,D=M.cfg.diff,s=-atkDir(g.team);
  g.lag.push([k.x,k.z,k.vx,k.vz,k.h]);const n=AI.glag[D]+g.j;while(g.lag.length>n)g.lag.shift();const[px,pz,vx,vz,h]=g.lag[0];
  if(g.slow>0)g.slow-=dt;if(g.sv>0)g.sv-=dt;if(g.dn>0)g.dn-=dt;
@@ -19,6 +19,8 @@ function goalie(g,dt){const k=M.puck,D=M.cfg.diff,s=-atkDir(g.team);
   if(g.hold>.4){g.hold=0;let b=null,bs=-9;for(const q of M.ps){if(q.team!==g.team||q.out)continue;const[,uz2,d]=norm(q.x-k.x,q.z-k.z),e=near(q,enemies(q),9);const sc=(e?hyp(e.x-q.x,e.z-q.z):9)+(uz2*s<-.1?3:-6)-d*.1;if(sc>bs){bs=sc;b=q}}
    const[dx,dz]=b&&bs>0?norm(b.x-k.x,b.z-k.z):norm(k.x>=0?1:-1,-s*.7);Object.assign(k,{vx:dx*20,vz:dz*20,vy:3,y:.1,pass:g.team,tgt:b?b.i:-1,last:-1,kind:3});ev('clear')}}else g.hold=0}
 
+// Bots look for the open corner, but like people they don't always find it.
+function botAim(p,D,w=1){if(Math.random()<AI.pick[D])return goalAim(p,AI.aim[D]*w);const s=atkDir(p.team),[dx,dz]=norm(rnd(2.3,-2.3)-M.puck.x,s*GL-M.puck.z);return[dx,dz]}
 // How good a shot from here would be, 0..1.
 function xg(x,z,team){const s=atkDir(team),dz=(s*GL-z)*s;if(dz<1.2)return 0;const d=hyp(x,dz),a=Math.atan2(Math.abs(x),dz);return cl(1.12-d/(M.gs.length?18:26),0,1)*cl(1.3-a*.8,.05,1)}
 function shotLane(p){const s=atkDir(p.team);let o=9;for(const e of enemies(p)){const t=(e.z-p.z)/((s*GL-p.z)||1);if(t>0&&t<1)o=Math.min(o,Math.abs(p.x*(1-t)-e.x))}return o}
@@ -43,13 +45,13 @@ function windUp(p,D){const foe=near(p,enemies(p),2.2);if(M.puck.h!==p.i){p.in.ho
  if(!p.ai.fk){p.ai.fk=Math.random()<[.02,.06,.16,.26][D]?1:2}
  if(p.ai.fk===1&&p.ch>.5&&hyp(p.x,atkDir(p.team)*GL-p.z)<9){p.ai.fk=0;act(p,{t:'fake'});p.in.hold=0;return}
  const a=goalAim(p);p.in.ax=a[0];p.in.az=a[1];
- if(p.ch>=p.ai.rel||(foe&&p.ch>.35&&p.ch<.8&&Math.random()<.06)){const b=goalAim(p,AI.aim[D]);p.spin=0;act(p,{t:'shot',x:b[0],z:b[1],hi:Math.random()<[.1,.2,.35,.5][D]});p.in.hold=0;p.ai.fk=0}}
+ if(p.ch>=p.ai.rel||(foe&&p.ch>.35&&p.ch<.8&&Math.random()<.06)){const b=botAim(p,D);p.spin=0;act(p,{t:'shot',x:b[0],z:b[1],hi:Math.random()<[.1,.2,.35,.5][D]});p.in.hold=0;p.ai.fk=0}}
 function withPuck(p,D){const s=atkDir(p.team),ai=p.ai,es=enemies(p),ms=mates(p),n=()=>AI.noise[D]*gauss(),foe=near(p,es,4.2),fd=foe?hyp(foe.x-p.x,foe.z-p.z):9,ahead=(s*GL-p.z)*s,g=M.gs.find(q=>q.team!==p.team);
  ai.carry=(ai.carry||0)+p.th;
  const blocked=shotLane(p)<.8,here=xg(p.x,p.z,p.team)*(blocked?.35:1);
- if(p.sup>=1&&here>.3&&!blocked){const a=goalAim(p,AI.aim[D]);return act(p,{t:'super',x:a[0],z:a[1],hi:D>1})}
+ if(p.sup>=1&&here>.3&&!blocked){const a=botAim(p,D);return act(p,{t:'super',x:a[0],z:a[1],hi:D>1})}
  // one-timer
- if(p.rec<.45&&here>.28&&Math.random()<[.3,.5,.75,.92][D]){const a=goalAim(p,AI.aim[D]*1.4);return act(p,{t:'shot',x:a[0],z:a[1]})}
+ if(p.rec<.45&&here>.28&&Math.random()<[.3,.5,.75,.92][D]){const a=botAim(p,D,1.4);return act(p,{t:'shot',x:a[0],z:a[1]})}
  // pass: look for a mate in a better spot than me
  let best=null,bv=-9;for(const q of ms){const d=hyp(q.x-p.x,q.z-p.z),ln=lane(p,q);if(d<3||d>28)continue;let v=xg(q.x+q.vx*.4,q.z+q.vz*.4,p.team)+(g?cl(Math.abs(q.x-g.x)-1,0,4)*.07:0)+(q.z-p.z)*s*.012;
   v+=ln<1.3?-.7:ln<2.2?-.22:.06;v+=cl(space(q.x,q.z,es)-2,-1,2)*.08;if(q.call>0)v+=.35;if(v>bv){bv=v;best=q}}
@@ -57,7 +59,7 @@ function withPuck(p,D){const s=atkDir(p.team),ai=p.ai,es=enemies(p),ms=mates(p),
  if(best&&p.got>[.7,.6,.5,.45][D]){const mine=here+cl(ahead>8?space(p.x,p.z+s*3,es)-2:0,-1,2)*.06+.16;if(bv+press+n()*.6>mine+.22||(fd<2.6&&lane(p,best)>1.6&&Math.random()<[.06,.1,.14,.16][D])){p.in.hold=0;return doPass(p,best)}}
  // shoot
  if(!p.in.hold&&ahead>1.5&&(here+n()*.6>(M.gs.length?.35:.22)||(ai.carry>6&&ahead<GL&&!blocked))){
-  if(hyp(p.x,ahead)<5.5&&fd<3.5){const a=goalAim(p,AI.aim[D]*1.5);return act(p,{t:'shot',x:a[0],z:a[1]})}
+  if(hyp(p.x,ahead)<5.5&&fd<3.5){const a=botAim(p,D,1.5);return act(p,{t:'shot',x:a[0],z:a[1]})}
   p.in.hold=1;ai.rel=cl(.98+AI.wind[D]*gauss(),.3,1.6);ai.carry=0}
  // beat the man
  if(foe&&fd<3&&p.sta>=1&&!p.in.hold&&((foe.x-p.x)*p.vx+(foe.z-p.z)*p.vz>0||foe.pk>0)&&Math.random()<(foe.pk>0?AI.deke[D]:AI.deke[D]*.45)){const side=(p.x>=foe.x?1:-1)*(Math.abs(p.x)>HW-4?-1:1);[p.in.mx,p.in.mz]=norm(side,s*.8);act(p,{t:'deke'})}

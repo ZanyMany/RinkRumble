@@ -90,7 +90,7 @@ const EV={
 const ripple=(v,s)=>{const n=netG[(s??Math.sign(M.puck.z))<0?0:1];n.userData.t=Math.max(n.userData.t,v)};
 onEv=a=>{if(M&&M.ps.length&&EV[a[0]]&&Object.prototype.hasOwnProperty.call(EV,a[0]))EV[a[0]](...a.slice(1))};
 // Move School: learn each skill by doing it
-const SCHOOL=[[[0,6],'Juke: while skating with the puck, push the stick sideways and tap Deke','Juke: while skating with the puck, steer sideways and press Shift'],[[1],'Spin: pull the stick backward and tap Deke','Spin: steer backward and press Shift'],[[7],'Cutback: at full speed, flick the stick the opposite way','Cutback: at full speed, switch to the opposite direction'],[[3],'Fake: tap the green Fake button, then tap Shoot','Fake: press R, then left click'],[[4],'Curve: hold Shoot, sweep your aim, let go while the dots bend','Curve: hold left click, sweep the mouse, let go while the dots bend'],[[5],'Top shelf: hold Shoot, drag far until it says High, and score','Top shelf: hold Q while you shoot, and score up high'],[[10],'Super: once the yellow button fills, drag it to aim and let go','Super: once it is charged, aim with the mouse and press F']];
+const SCHOOL=[[[0,6],'Juke: while skating with the puck, push the stick sideways and tap Deke','Juke: while skating with the puck, steer sideways and press Shift'],[[1],'Spin: pull the stick backward and tap Deke','Spin: steer backward and press Shift'],[[7],'Cutback: at full speed, flick the stick the opposite way','Cutback: at full speed, switch to the opposite direction'],[[3],'Fake: tap the green Fake button, then tap Shoot','Fake: press R, then left click'],[[4],'Curve: hold Shoot, swipe your aim fast to one side, let go while the dots bend','Curve: hold left click, sweep the mouse fast, let go while the dots bend'],[[5],'Top shelf: hold Shoot, drag far until it says High, and score','Top shelf: hold Q while you shoot, and score up high'],[[10],'Super: once the yellow button fills, drag it to aim and let go','Super: once it is charged, aim with the mouse and press F']];
 function school(id){if(!M||M.sch===undefined||M.sch>=SCHOOL.length)return;if(SCHOOL[M.sch][0].includes(id)){M.sch++;sfx.unlock();toast('Nice!',M.sch<SCHOOL.length?'':'You know every move','#ffd028',1100)}}
 // first-time tips, shown a couple of times and never again
 let tips=store.get('tips',0)|0;function hint(){if(tips>=3||M.cfg.mode)return;tips++;store.set('tips',tips);msg(touch?['Hold Shoot, then let go when the ring is in the green.','Green ring on a teammate: tap Pass to hit them.','Deke hops you past a defender reaching for the puck.'][tips-1]:['Hold left click, then let go when the ring is in the green.','Green ring on a teammate: press Space to pass.','Shift dekes past a defender reaching for the puck.'][tips-1],5000)}
@@ -129,18 +129,29 @@ addEventListener('keyup',e=>delete keys[e.code]);
 const letGo=()=>{for(const k in keys)delete keys[k];stk.L=stk.R=stk.P=stk.U=null;holdM=false};addEventListener('blur',letGo);
 document.addEventListener('visibilitychange',()=>{letGo();if(document.hidden&&mode==='match'&&M&&!net&&!paused&&M.ph!=='end')$('pause').click()});
 function moveIn(){let x=0,y=0;if(stk.L){const dx=stk.L.x-stk.L.ox,dy=stk.L.y-stk.L.oy,d=hyp(dx,dy);if(d>7){const m=Math.min(1,d/44);x=dx/d*m;y=dy/d*m}}else{x=(keys[K.right]||keys.ArrowRight?1:0)-(keys[K.left]||keys.ArrowLeft?1:0);y=(keys[K.down]||keys.ArrowDown?1:0)-(keys[K.up]||keys.ArrowUp?1:0);const l=hyp(x,y);if(l>1){x/=l;y/=l}}return s2w(x,y)}
-let path=null,pathC='#fff';
-function drawAim(){aimP.visible=false;path=null;if(!me||mode!=='match'||M.puck.h!==me.i)return;let[h,ax,az]=holdIn();const s=stk.P,U=stk.U;if(U){const x=U.x-U.ox,y=U.y-U.oy,d=hyp(x,y);h=1;[ax,az]=d<18?[0,0]:s2w(x/d,y/d)}let dx,dz,c=0xffffff,len=13;
- if(h){const l=hyp(ax,az);[dx,dz]=l>.1?[ax,az]:faceAim(me);c=U?0xff8c1a:me.fk>0?0x4dff88:me.ch>OVER?0xff4b55:me.ch>=PERF[0]&&me.ch<=PERF[1]?0x35d67c:0xffd028}
- else if(s&&hyp(s.x-s.ox,s.y-s.oy)>18){const d=hyp(s.x-s.ox,s.y-s.oy);[dx,dz]=s2w((s.x-s.ox)/d,(s.y-s.oy)/d);c=0x35d67c;len=16}else return;
- if(h){path=[];let x=M.puck.x,z=M.puck.z,v=30,a=Math.atan2(dx,dz),cu=U?0:curlOf(me);for(let i=0;i<30;i++){x+=Math.sin(a)*v/60;z+=Math.cos(a)*v/60;a+=cu/60;path.push([x,z])}pathC=aimHi()?'#ff9ff3':css(c);return}
- aimP.visible=true;aimP.position.x=M.puck.x;aimP.position.z=M.puck.z;aimP.rotation.y=Math.atan2(-dx,-dz);aimM.scale.set(.5,len,1);aimM.material.color.setHex(c);aimM.material.opacity=.5}
+let path=null,pathC='#fff',spot=null;
+// Shows the shot's real flight and the exact circle on the net it will land in.
+function drawAim(){aimP.visible=false;path=spot=null;if(!me||mode!=='match'||M.puck.h!==me.i)return;let[h,ax,az]=holdIn();const s=stk.P,U=stk.U;if(U){const x=U.x-U.ox,y=U.y-U.oy,d=hyp(x,y);h=1;[ax,az]=d<18?[0,0]:s2w(x/d,y/d)}
+ if(h){const pl=shotPlan(me,ax,az,hyp(ax,az)>.1,aimHi(),!!U);pathC=U?'#ff8c1a':me.fk>0?'#4dff88':me.ch>OVER?'#ff4b55':pl.kind===1?'#22d672':'#ffb300';
+  if(pl.x===null){path=[];for(let i=1;i<24;i++)path.push([M.puck.x+pl.fx*i*.5,.1,M.puck.z+pl.fz*i*.5])}else{path=flight(pl,me.team);if(me.fk<=0||U)spot=pl}return}
+ if(s&&hyp(s.x-s.ox,s.y-s.oy)>18){const d=hyp(s.x-s.ox,s.y-s.oy),[dx,dz]=s2w((s.x-s.ox)/d,(s.y-s.oy)/d);aimP.visible=true;aimP.position.x=M.puck.x;aimP.position.z=M.puck.z;aimP.rotation.y=Math.atan2(-dx,-dz);aimM.scale.set(.5,16,1);aimM.material.color.setHex(0x35d67c);aimM.material.opacity=.5}}
+function drawSpot(){const fv=spot?'hidden':'';if($('fp').style.visibility!==fv)$('fp').style.visibility=fv;if(path){const n=path.length,st=Math.max(1,Math.round(n/14));for(let i=st;i<n;i+=st){const[x,y]=proj(...path[i]),r=5-i/n*1.8;o2.beginPath();o2.arc(x,y,r+1.5,0,7);o2.fillStyle='#10243f';o2.fill();o2.beginPath();o2.arc(x,y,r,0,7);o2.fillStyle=pathC;o2.fill()}}
+ if(!spot)return;const s=atkDir(me.team),gz=s*GL,R=Math.max(.24,spot.r);
+ // circle on the real net
+ o2.beginPath();for(let i=0;i<=28;i++){const a=i/28*TAU,[x,y]=proj(spot.x+Math.cos(a)*R,Math.max(0,spot.y+Math.sin(a)*R),gz);i?o2.lineTo(x,y):o2.moveTo(x,y)}o2.closePath();o2.globalAlpha=.4;o2.fillStyle=pathC;o2.fill();o2.globalAlpha=1;o2.lineWidth=6;o2.strokeStyle='#10243f';o2.stroke();o2.lineWidth=3;o2.strokeStyle=pathC;o2.stroke();
+ // front-on view of the net, as your skater sees it
+ const k=H<470?17:24,w=GW*2*k,hh=GH*k,[ax,ay]=proj(0,GH+1.2,gz),X=cl(ax,w/2+14,W-w/2-14),Y=cl(ay-12,hh+(H<470?72:90),H*.5),rt=s<0?1:-1,px=x=>X+x*rt*k,py=y=>Y-y*k;
+ o2.fillStyle='#e4f6ff';o2.strokeStyle='#10243f';o2.lineWidth=10;o2.strokeRect(X-w/2-3,Y-hh-3,w+6,hh+6);o2.fillRect(X-w/2,Y-hh,w,hh);
+ o2.save();o2.beginPath();o2.rect(X-w/2,Y-hh,w,hh);o2.clip();o2.lineWidth=1;o2.strokeStyle='#a9c6da';o2.beginPath();for(let x=-w/2;x<w/2;x+=k*.5){o2.moveTo(X+x,Y);o2.lineTo(X+x,Y-hh)}for(let y=0;y<hh;y+=k*.5){o2.moveTo(X-w/2,Y-y);o2.lineTo(X+w/2,Y-y)}o2.stroke();
+ const g=M.gs.find(g=>g.team!==me.team);if(g){const dn=g.dn>0,c=css(RED);o2.fillStyle=c;o2.beginPath();o2.ellipse(px(g.x),py(dn?.35:.6),(dn?1.35:1)*k,(dn?.5:.75)*k,0,0,7);o2.fill();o2.fillStyle='#fff';o2.fillRect(px(g.x)-.8*k,py(.6),.65*k,.6*k);o2.fillRect(px(g.x)+.15*k,py(.6),.65*k,.6*k);o2.fillStyle=c;o2.beginPath();o2.arc(px(g.x),py(dn?1:1.45),.36*k,0,7);o2.fill()}
+ o2.restore();o2.lineWidth=4;o2.strokeStyle='#f0343f';o2.beginPath();o2.moveTo(X-w/2,Y);o2.lineTo(X-w/2,Y-hh);o2.lineTo(X+w/2,Y-hh);o2.lineTo(X+w/2,Y);o2.stroke();
+ disc(px(spot.x),py(spot.y),Math.max(6,R*k),'#ffffff88','#10243f',6);o2.beginPath();o2.arc(px(spot.x),py(spot.y),Math.max(6,R*k),0,7);o2.lineWidth=3;o2.strokeStyle=pathC;o2.stroke();disc(px(spot.x),py(spot.y),3,'#10243f','#10243f',0)}
 // ----- 2D overlay: names, wind-up ring, touch controls -----
 function txt(s,x,y,sz,c,f='"Titan One",Impact,sans-serif'){o2.font=sz+'px '+f;o2.textAlign='center';o2.textBaseline='middle';o2.lineJoin='round';o2.lineWidth=Math.max(3,sz*.22);o2.strokeStyle='#10243f';o2.strokeText(s,x,y);o2.fillStyle=c;o2.fillText(s,x,y)}
 function bar(x,y,w,h,f,c){o2.fillStyle='#10243f';o2.fillRect(x-2,y-2,w+4,h+4);o2.fillStyle='#31445f';o2.fillRect(x,y,w,h);o2.fillStyle=c;o2.fillRect(x,y,w*cl(f,0,1),h)}
 function disc(x,y,r,c,l='#10243f',lw=4){o2.beginPath();o2.arc(x,y,r,0,7);o2.fillStyle=c;o2.fill();if(lw){o2.lineWidth=lw;o2.strokeStyle=l;o2.stroke()}}
 function overlay(dt){o2.setTransform(dpr,0,0,dpr,0,0);o2.clearRect(0,0,W,H);if(mode!=='match'||!M||!$('hud').classList.contains('on'))return;
- if(path){const hi=aimHi();o2.fillStyle=pathC;for(let i=2;i<30;i+=2){const t=i/30,[x,y]=proj(path[i][0],hi?.1+Math.sin(t*Math.PI*.6)*1.5:.1,path[i][1]);o2.globalAlpha=.95-t*.6;o2.beginPath();o2.arc(x,y,5-t*2.2,0,7);o2.fill()}o2.globalAlpha=1}
+ drawSpot();
  for(const p of M.ps){if(p.out)continue;const[x,y]=proj(p.x,3.15,p.z);txt(p.name,x,y,H<470?11:14,p.me?'#8dffb0':p.team===myTeam()?'#cfe5ff':'#ffd0d3');
   if(!p.me&&p.ch>.15&&M.puck.h===p.i&&p.team!==myTeam())bar(x-16,y+9,32,4,p.ch,p.ch>.8?'#ff4b55':'#ffd028'); // you can see a rival winding up
   if(p.me){const[cx,cy]=proj(p.x,0,p.z);if(p.ch>0&&M.puck.h===p.i){const R=32,a0=-Math.PI*.5,m=1.5,A=v=>a0+TAU*Math.min(v,m)/m,ok=p.ch>=PERF[0]&&p.ch<=PERF[1];o2.lineWidth=10;o2.strokeStyle='#10243f';o2.beginPath();o2.arc(cx,cy,R,0,7);o2.stroke();o2.lineWidth=7;o2.strokeStyle=ok?'#7dffb0':'#35d67c';o2.beginPath();o2.arc(cx,cy,R,A(PERF[0]),A(PERF[1]));o2.stroke();o2.lineWidth=4;o2.strokeStyle=p.ch>OVER?'#ff4b55':ok?'#fff':'#ffd028';o2.beginPath();o2.arc(cx,cy,R,a0,A(p.ch));o2.stroke()}
@@ -150,7 +161,7 @@ function overlay(dt){o2.setTransform(dpr,0,0,dpr,0,0);o2.clearRect(0,0,W,H);if(m
  if(touch&&me&&!paused&&!me.out&&M.ph!=='end'){const L=layout(),has=M.puck.h===me.i;
   {const s=stk.L,b=s?[s.ox,s.oy]:L.mv,r=L.mv[2];o2.globalAlpha=s?.6:.35;disc(b[0],b[1],r,'#10243f80','#fff',3);let kx=b[0],ky=b[1];if(s){const d=Math.max(1,hyp(s.x-s.ox,s.y-s.oy)),m=Math.min(d,r*.8);kx+=(s.x-s.ox)/d*m;ky+=(s.y-s.oy)/d*m}disc(kx,ky,r*.45,'#fff','#10243f',3);o2.globalAlpha=1}
   const foe=foeHas(),btn=(A,s,c,l,f,a=.85)=>{let x=A[0],y=A[1];o2.globalAlpha=a;if(s){disc(x,y,A[2]*1.15,'#10243f66','#ffffff80',2);const d=Math.max(1,hyp(s.x-s.ox,s.y-s.oy)),m=Math.min(d,A[2]*.8);x+=(s.x-s.ox)/d*m;y+=(s.y-s.oy)/d*m}disc(x,y,A[2],c);txt(l,x,y,A[2]*f,'#fff');o2.globalAlpha=1};
-  btn(L.atk,stk.R,foe?'#f0474f':me.fk>0?'#22b85c':has?'#2b8cff':'#4a79a8',foe?'Poke':me.fk>0?'Fake':has&&stk.R&&aimHi()?'High':'Shoot',.4);
+  btn(L.atk,stk.R,foe?'#f0474f':me.fk>0?'#22b85c':has?'#2b8cff':'#4a79a8',foe?'Poke':me.fk>0?'Fake':has&&stk.R&&curlOf(me)?'Curve':has&&stk.R&&aimHi()?'High':'Shoot',.4);
   const ringOf=(A,v,c)=>{o2.beginPath();o2.arc(A[0],A[1],A[2]-3,-Math.PI/2,-Math.PI/2+TAU*cl(v,0,1));o2.lineWidth=5;o2.strokeStyle=c;o2.stroke()};
   btn(L.sup,stk.U,me.sup>=1?has?'#ffc51f':'#b8922a':'#31445f',stk.U&&aimHi()?'High':'Super',.42,me.sup>=1?1:.75);if(me.sup<1)ringOf(L.sup,me.sup,'#ffd028');
   btn(L.fake,null,me.fk>0?'#4dff88':me.fkcd>0?'#4b5a6c':'#22b85c','Fake',.5);if(me.fkcd>0)ringOf(L.fake,1-me.fkcd/4,'#4dff88');
