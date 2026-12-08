@@ -6,11 +6,11 @@ const D4=['Rookie','Amateur','Pro','Elite'];
 function play(roster,cfg,tick){newMatch({time:150,goals:0,goalies:1,map:0,diff:2,...cfg},roster);let s=0;while(M.ph!=='end'&&s++<45000){step(1/60);if(tick)tick();if(!isFinite(M.puck.x+M.puck.y+M.ps[0].x))throw new Error('physics blew up')}if(s>=45000)console.log('  WARNING: a match never ended');return M}
 const squad=(n,f)=>{const r=[];for(let t=0;t<2;t++)for(let j=0;j<n;j++)r.push({c:f?f(t,j):Math.floor(Math.random()*6),team:t,name:'b',bot:1});return r};
 console.log('Per match (2:30), bots only');
-for(const n of[1,2,3])for(const diff of[0,1,2,3]){const c={};let clog=0,fr=0,kinds=[0,0,0,0],gk=[0,0,0,0],tot=0,ot=0,pa=0,pc=0,poss=0,dur=0;
+for(const n of[1,2,3])for(const diff of[0,1,2,3]){const c={};let clog=0,fr=0,kinds=[0,0,0,0,0],gk=[0,0,0,0,0],tot=0,ot=0,pa=0,pc=0,poss=0,dur=0;
  onEv=a=>{c[a[0]]=(c[a[0]]||0)+1;if(a[0]==='shot')kinds[a[2]]++;if(a[0]==='goal')gk[a[4]]++};
  for(let i=0;i<N;i++){play(squad(n),{diff,map:i%5===4?1:i%5===3?2:0},()=>{if(M.ph==='play')for(const t of[0,1]){const o=-atkDir(t);if(M.puck.z*o>GL*.45){fr++;if(M.ps.filter(p=>p.team===t&&hyp(p.x,p.z-o*GL)<6).length>=2)clog++}}});tot+=M.sc[0]+M.sc[1];ot+=M.ot;for(const p of M.ps){pa+=p.pa;pc+=p.pc;poss+=p.pos}dur+=M.dur}
- const f=k=>((c[k]||0)/N).toFixed(1),sh=kinds[0]+kinds[1]+kinds[2];
- console.log(n+'v'+n,D4[diff].padEnd(8),'goals',(tot/N).toFixed(1),'shots',(sh/N).toFixed(1),'saves',f('save'),'perfect',(kinds[1]/N).toFixed(1),'one-timers',(kinds[2]/N).toFixed(1),'(goals '+(gk[2]/N).toFixed(1)+')','passes',(pa/N).toFixed(0),'done',Math.round(pc/Math.max(1,pa)*100)+'%','steals',f('steal'),'picked off',f('int'),'blocks',f('block'),'carried',Math.round(poss/dur*100)+'%','clogged',Math.round(clog/fr*100)+'%','OT',ot)}
+ const f=k=>((c[k]||0)/N).toFixed(1),sh=kinds[0]+kinds[1]+kinds[2]+kinds[4];
+ console.log(n+'v'+n,D4[diff].padEnd(8),'goals',(tot/N).toFixed(1),'shots',(sh/N).toFixed(1),'saves',f('save'),'perfect',(kinds[1]/N).toFixed(1),'supers',(kinds[4]/N).toFixed(1),'(goals '+(gk[4]/N).toFixed(1)+')','one-timers',(kinds[2]/N).toFixed(1),'(goals '+(gk[2]/N).toFixed(1)+')','passes',(pa/N).toFixed(0),'done',Math.round(pc/Math.max(1,pa)*100)+'%','steals',f('steal'),'picked off',f('int'),'blocks',f('block'),'carried',Math.round(poss/dur*100)+'%','clogged',Math.round(clog/fr*100)+'%','OT',ot)}
 onEv=()=>{};
 console.log('\\nDifficulty: better bots vs worse bots, 3v3 (goal share)');
 {const base={...AI};for(const[a,b]of[[1,0],[2,1],[3,2]]){let x=0,y=0;const o=think;for(let i=0;i<N*2;i++){newMatch({time:150,goals:0,goalies:1,map:0,diff:b},squad(3));let s=0;const real=M.cfg;while(M.ph!=='end'&&s++<45000)stepMixed(a,b);x+=M.sc[0];y+=M.sc[1]}console.log(' ',D4[a],'vs',D4[b],Math.round(x/(x+y)*100)+'%')}

@@ -47,6 +47,7 @@ function windUp(p,D){const foe=near(p,enemies(p),2.2);if(M.puck.h!==p.i){p.in.ho
 function withPuck(p,D){const s=atkDir(p.team),ai=p.ai,es=enemies(p),ms=mates(p),n=()=>AI.noise[D]*gauss(),foe=near(p,es,4.2),fd=foe?hyp(foe.x-p.x,foe.z-p.z):9,ahead=(s*GL-p.z)*s,g=M.gs.find(q=>q.team!==p.team);
  ai.carry=(ai.carry||0)+p.th;
  const blocked=shotLane(p)<.8,here=xg(p.x,p.z,p.team)*(blocked?.35:1);
+ if(p.sup>=1&&here>.3&&!blocked){const a=goalAim(p,AI.aim[D]);return act(p,{t:'super',x:a[0],z:a[1],hi:D>1})}
  // one-timer
  if(p.rec<.45&&here>.28&&Math.random()<[.3,.5,.75,.92][D]){const a=goalAim(p,AI.aim[D]*1.4);return act(p,{t:'shot',x:a[0],z:a[1]})}
  // pass: look for a mate in a better spot than me

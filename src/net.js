@@ -39,7 +39,7 @@ function hostNet(dt){for(const q of net.room.peers()){if(q.sameTab)continue;cons
   let x=num(i.x,-1,1),z=num(i.z,-1,1),l=hyp(x,z);if(l>1){x/=l;z/=l}Object.assign(p.in,{mx:x,mz:z,hold:i.h?1:0,ax:num(i.u,-1,1),az:num(i.v,-1,1)});
   const as=Array.isArray(i.a)?i.a.slice(0,5):[],mx=as.reduce((m,a)=>Math.max(m,num(a&&a[0],0,1e9)),0);
   if(net.seen[q.peer]===undefined||i.m!==M.id){net.seen[q.peer]=mx;continue}
-  for(const a of as)if(Array.isArray(a)&&a[0]>net.seen[q.peer]&&['shot','pass','deke','poke','fake'].includes(a[1])){if(a[1]==='shot'&&Number.isFinite(a[4])&&M.puck.h===p.i){p.ch=cl(a[4],p.ch-.25,p.ch+.1);p.spin=num(a[6],-3,3)}p.acts.push({t:a[1],x:num(a[2],-1,1),z:num(a[3],-1,1),hi:a[5]===1})}
+  for(const a of as)if(Array.isArray(a)&&a[0]>net.seen[q.peer]&&['shot','pass','deke','poke','fake','gadget','super'].includes(a[1])){if(a[1]==='shot'&&Number.isFinite(a[4])&&M.puck.h===p.i){p.ch=cl(a[4],p.ch-.25,p.ch+.1);p.spin=num(a[6],-3,3)}p.acts.push({t:a[1],x:num(a[2],-1,1),z:num(a[3],-1,1),hi:a[5]===1})}
   net.seen[q.peer]=Math.max(net.seen[q.peer],mx)}
  net.sendT-=dt;if(net.sendT>0)return;net.sendT=1/24;const k=M.puck;
  net.room.presence({s:{id:M.id,n:net.sn=(net.sn||0)+1,h:M.ph,c:Math.ceil(M.clock),d:M.dur|0,o:M.ot,sc:M.sc,w:M.win,lg:M.lastGoal??-1,k:[k.x,k.z,k.vx,k.vz,k.h,k.hot>0?1:0,k.y,k.pass,k.sh>0?1:0].map(f2),p:M.ps.map(p=>[p.x,p.z,p.vx,p.vz,Math.atan2(p.fx,p.fz),...PF.map(n=>p[n])].map(f2)),g:M.gs.map(g=>[g.x,g.vx,g.z,g.dn,g.n].map(f2)),e:M.evs.slice(-9)}}).catch(()=>{})}

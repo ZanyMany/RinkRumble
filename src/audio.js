@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('rr_'+k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem('rr_'+k,JSON.stringify(v))}catch(e){}}};
 const num=(v,a,b,d=0)=>Number.isFinite(v)?cl(v,a,b):d;
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
-const KEYS0={up:'KeyW',left:'KeyA',down:'KeyS',right:'KeyD',pass:'Space',deke:'ShiftLeft',poke:'KeyE',lift:'KeyQ'};
+const KEYS0={up:'KeyW',left:'KeyA',down:'KeyS',right:'KeyD',pass:'Space',deke:'ShiftLeft',poke:'KeyE',lift:'KeyQ',gadget:'KeyR',super:'KeyF'};
 const set=Object.assign({vol:store.get('snd',true)?.8:0,fx:.9,amb:.6,zoom:1,gfx:0,shake:calm?0:1,btn:1},store.get('set',{}));
 set.keys=Object.assign({},KEYS0,set.keys);
 const saveSet=()=>store.set('set',set);
