@@ -34,7 +34,7 @@ function rosterFor(cfg,humans){const r=[],c=[0,0],cap=[cfg.a,cfg.b];
  for(const t of[0,1])while(c[t]<cap[t]){c[t]++;r.push({c:pool(t),team:t,name:names.pop()||'Bot',bot:1})}
  return r.sort((a,b)=>a.team-b.team)}
 function start(cfg,kind,roster){last={cfg,kind};newMatch(cfg,roster||rosterFor(cfg,[{c:hero,name:myName(),me:1,t:0,k:[look.stick,look.hat]}]));begin()}
-function begin(){if(homeH){sc.remove(homeH);dispose(homeH);homeH=null}fresh=[];me=M.ps.find(p=>p.me)||null;buildScene();mode='match';paused=false;queue=[];letGo();hudK='';tacc=0;$('s1').style.display=M.dr?'none':'';hype=0;swell=.3;
+function begin(){if(homeH){sc.remove(homeH);dispose(homeH);homeH=null}fresh=[];rec=[];replay=null;rpT=0;me=M.ps.find(p=>p.me)||null;buildScene();mode='match';paused=false;queue=[];letGo();hudK='';tacc=0;$('s1').style.display=M.dr?'none':'';hype=0;swell=.3;
  $('fp').classList.toggle('on',!!M.cfg.free);$('fpg').textContent='Goalies: '+(M.cfg.goalies?'on':'off');$('fpd').textContent=DIFFS[M.cfg.diff]+' bots';show('hud');doCam(0,1);
  if(M.dr)toast(M.cfg.mode==='snipe'?'Corner Sniper':'One-timer drill',M.cfg.mode==='snipe'?'Hit the red target. A perfect wind-up lifts the puck high':'Skate to the slot and shoot as the pass arrives','#fff',2400);else if(M.cfg.free)toast('Free play','','#fff',1200)}
 const quickDiff=()=>tro<30?0:tro<90?1:tro<200?2:3,base={map:0,goalies:1,fast:0,stam:0,spd:0,puck:0,ice:0};
@@ -73,9 +73,9 @@ let setBack='home';
 function openSettings(from){setBack=from;const o=$('sets');o.textContent='';
  for(const[k,l]of[['vol','Overall volume'],['fx','Effects'],['amb','Crowd and music']]){const w=el('div'),r=el('input');r.type='range';r.min=0;r.max=1;r.step=.05;r.value=set[k];r.setAttribute('aria-label',l);r.oninput=()=>{set[k]=+r.value;saveSet();mix()};r.onchange=()=>sfx.catch();w.append(el('div','lab',l),r);o.append(w)}
  const pick=(k,l,vs,f)=>optRow(o,l,vs,()=>set[k],v=>{set[k]=v;saveSet();if(f)f()});
- pick('zoom','Camera',[[0,'Close'],[1,'Normal'],[2,'Far']]);pick('gfx','Graphics',[[0,'Auto'],[1,'High'],[2,'Low']],()=>setQuality(set.gfx===2?0:2));pick('shake','Screen shake',OO);
+ pick('zoom','Camera',[[0,'Close'],[1,'Normal'],[2,'Far']]);pick('gfx','Graphics',[[0,'Auto'],[1,'High'],[2,'Low']],()=>setQuality(set.gfx===2?0:2));pick('shake','Screen shake',OO);pick('replay','Goal replays',OO);
  if(coarse)pick('btn','Button size',[[0,'Small'],[1,'Normal'],[2,'Large']]);
- else{const w=el('div','wide');w.append(el('div','lab','Keys (click one, then press a key)'));const g=el('div','grid');for(const k in KEYS0){const b=el('button','it');const draw=()=>{b.textContent='';b.append(el('b','',{up:'Up',left:'Left',down:'Down',right:'Right',pass:'Pass',deke:'Deke / burst',poke:'Poke check',lift:'Aim high (hold)',gadget:'Fake',super:'Super shot'}[k]),el('small','',rebind===b.fn&&b.fn?'Press a key…':set.keys[k].replace(/^Key|^Digit/,'')))};b.onclick=()=>{b.fn=code=>{rebind=null;if(code!=='Escape'){for(const q in set.keys)if(set.keys[q]===code)set.keys[q]=set.keys[k];set.keys[k]=code;saveSet()}openSettings(setBack)};rebind=b.fn;draw()};draw();g.append(b)}w.append(g);o.append(w)}
+ else{const w=el('div','wide');w.append(el('div','lab','Keys (click one, then press a key)'));const g=el('div','grid');for(const k in KEYS0){const b=el('button','it');const draw=()=>{b.textContent='';b.append(el('b','',{up:'Up',left:'Left',down:'Down',right:'Right',pass:'Pass',deke:'Deke (tap) / sprint (hold)',poke:'Poke check',lift:'Aim high (hold)',gadget:'Fake',super:'Super shot'}[k]),el('small','',rebind===b.fn&&b.fn?'Press a key…':set.keys[k].replace(/^Key|^Digit/,'')))};b.onclick=()=>{b.fn=code=>{rebind=null;if(code!=='Escape'){for(const q in set.keys)if(set.keys[q]===code)set.keys[q]=set.keys[k];set.keys[k]=code;saveSet()}openSettings(setBack)};rebind=b.fn;draw()};draw();g.append(b)}w.append(g);o.append(w)}
  show('setm')}
 $('nick').value=nick;$('nick').oninput=e=>{nick=e.target.value.replace(/[^\p{L}\p{N} _.-]/gu,'').slice(0,10).trim();store.set('nick',nick);sendMe()};
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('button')&&!e.target.closest('#prev,#next'))sfx.click()});

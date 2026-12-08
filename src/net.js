@@ -33,13 +33,13 @@ function hostStart(){const hs=peersIn().map(p=>({c:num(p.presence.c,0,5)|0,t:p.p
 function sendRoster(){net.room.presence({g:{id:M.id,...M.cfg},r:M.ps.map(p=>[p.c,p.team,p.name,p.peer||0,p.k])}).catch(()=>{})}
 function hostRoster(){if(!M||!net||net.role!=='host')return;const ps=peersIn(),ids=new Set(ps.map(p=>p.peer));let ch=0;
  for(const p of M.ps)if(p.peer&&!p.me&&!ids.has(p.peer)){p.peer=null;p.bot=true;p.in.hold=0;p.ai={x:p.x,z:p.z};ch=1;msg(p.name+' left. A bot is filling in.')}
- for(const q of ps){if(q.sameTab||M.ps.some(p=>p.peer===q.peer))continue;const t=q.presence.t?1:0,s=M.ps.find(p=>p.bot&&p.team===t)||M.ps.find(p=>p.bot);if(s){s.bot=false;s.peer=q.peer;s.name=nm(q.presence.n);s.in={mx:0,mz:0,hold:0,ax:0,az:0};ch=1;msg(s.name+' joined')}}
+ for(const q of ps){if(q.sameTab||M.ps.some(p=>p.peer===q.peer))continue;const t=q.presence.t?1:0,s=M.ps.find(p=>p.bot&&p.team===t)||M.ps.find(p=>p.bot);if(s){s.bot=false;s.peer=q.peer;s.name=nm(q.presence.n);s.in={mx:0,mz:0,hold:0,ax:0,az:0,sp:0};ch=1;msg(s.name+' joined')}}
  if(ch)sendRoster()}
 function hostNet(dt){for(const q of net.room.peers()){if(q.sameTab)continue;const p=M.ps.find(p=>p.peer===q.peer),i=q.presence.i;if(!p||!i||typeof i!=='object')continue;
-  let x=num(i.x,-1,1),z=num(i.z,-1,1),l=hyp(x,z);if(l>1){x/=l;z/=l}Object.assign(p.in,{mx:x,mz:z,hold:i.h?1:0,ax:num(i.u,-1,1),az:num(i.v,-1,1)});
+  let x=num(i.x,-1,1),z=num(i.z,-1,1),l=hyp(x,z);if(l>1){x/=l;z/=l}Object.assign(p.in,{mx:x,mz:z,hold:i.h?1:0,sp:i.r?1:0,ax:num(i.u,-1,1),az:num(i.v,-1,1)});
   const as=Array.isArray(i.a)?i.a.slice(0,5):[],mx=as.reduce((m,a)=>Math.max(m,num(a&&a[0],0,1e9)),0);
   if(net.seen[q.peer]===undefined||i.m!==M.id){net.seen[q.peer]=mx;continue}
-  for(const a of as)if(Array.isArray(a)&&a[0]>net.seen[q.peer]&&['shot','pass','deke','poke','fake','gadget','super'].includes(a[1])){if(a[1]==='shot'&&Number.isFinite(a[4])&&M.puck.h===p.i){p.ch=cl(a[4],p.ch-.25,p.ch+.1);p.spin=num(a[6],-3,3)}p.acts.push({t:a[1],x:num(a[2],-1,1),z:num(a[3],-1,1),hi:a[5]===1})}
+  for(const a of as)if(Array.isArray(a)&&a[0]>net.seen[q.peer]&&['shot','pass','deke','poke','fake','gadget','super'].includes(a[1])){if(a[1]==='shot'&&Number.isFinite(a[4])&&M.puck.h===p.i){p.ch=cl(a[4],p.ch-.25,p.ch+.1);p.spin=num(a[6],-3,3)}p.acts.push({t:a[1],x:num(a[2],-1,1),z:num(a[3],-1,1),hi:num(a[5],0,1)})}
   net.seen[q.peer]=Math.max(net.seen[q.peer],mx)}
  net.sendT-=dt;if(net.sendT>0)return;net.sendT=1/24;const k=M.puck;
  net.room.presence({s:{id:M.id,n:net.sn=(net.sn||0)+1,h:M.ph,c:Math.ceil(M.clock),d:M.dur|0,o:M.ot,sc:M.sc,w:M.win,lg:M.lastGoal??-1,k:[k.x,k.z,k.vx,k.vz,k.h,k.hot>0?1:0,k.y,k.pass,k.sh>0?1:0].map(f2),p:M.ps.map(p=>[p.x,p.z,p.vx,p.vz,Math.atan2(p.fx,p.fz),...PF.map(n=>p[n])].map(f2)),g:M.gs.map(g=>[g.x,g.vx,g.z,g.dn,g.n].map(f2)),e:M.evs.slice(-9)}}).catch(()=>{})}
@@ -61,8 +61,8 @@ function snapshot(s){net.sn=s.n;net.age=0;if(net.stale){net.stale=0;$('msg').sty
 function clientStep(dt){net.age+=dt;if(net.age>2.5&&!net.stale&&M.ph!=='end'){net.stale=1;msg('Waiting for the host…',60000)}
  const ex=Math.min(net.age,.15),f=1-Math.exp(-15*dt),k=M.puck;
  if(me){readIn();const I=me.in;if(I.hold&&k.h===me.i)me.ch+=dt/.85;else{me.ch=0;me.spin=0}aimSpin(me,dt);
-  while(queue.length){const a=queue.shift();net.acts.push([++net.seq,a.t,f2(a.x||0),f2(a.z||0),f2(a.t==='shot'?me.lastCh||0:0),a.hi?1:0,f2(a.t==='shot'?me.lastSp||0:0)]);if(net.acts.length>5)net.acts.shift()}
-  me.lastCh=me.ch;me.lastSp=me.spin;net.sendT-=dt;if(net.sendT<=0){net.sendT=1/24;net.room.presence({i:{x:f2(I.mx),z:f2(I.mz),h:I.hold,u:f2(I.ax),v:f2(I.az),a:net.acts,m:M.id}}).catch(()=>{})}}else queue=[];
+  while(queue.length){const a=queue.shift();net.acts.push([++net.seq,a.t,f2(a.x||0),f2(a.z||0),f2(a.t==='shot'?me.lastCh||0:0),f2(a.hi||0),f2(a.t==='shot'?me.lastSp||0:0)]);if(net.acts.length>5)net.acts.shift()}
+  me.lastCh=me.ch;me.lastSp=me.spin;net.sendT-=dt;if(net.sendT<=0){net.sendT=1/24;net.room.presence({i:{x:f2(I.mx),z:f2(I.mz),h:I.hold,r:I.sp,u:f2(I.ax),v:f2(I.az),a:net.acts,m:M.id}}).catch(()=>{})}}else queue=[];
  for(const p of M.ps){const n=p.net;if(p.sw>0)p.sw-=dt;if(!n)continue;const tx=n.x+n.vx*ex,tz=n.z+n.vz*ex;
   if(p===me&&M.ph==='play'&&p.dk<=0&&p.pk<=0){const q=onEv;onEv=()=>{};moveP(p,dt);onEv=q;const d=hyp(tx-p.x,tz-p.z),c=d>4?1:1-Math.exp(-(d>1.5?7:3.5)*dt);p.x+=(tx-p.x)*c;p.z+=(tz-p.z)*c}
   else{const c=hyp(tx-p.x,tz-p.z)>5?1:f;p.x+=(tx-p.x)*c;p.z+=(tz-p.z)*c;if(p===me){p.vx=n.vx;p.vz=n.vz}const a=Math.atan2(p.fx,p.fz),d=((n.f-a+Math.PI*3)%TAU)-Math.PI,na=a+d*f;p.fx=Math.sin(na);p.fz=Math.cos(na)}}

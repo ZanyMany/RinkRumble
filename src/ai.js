@@ -35,7 +35,7 @@ function think(p,dt){const k=M.puck,D=p.D??M.cfg.diff,ai=p.ai,holder=k.h>=0?M.ps
  if(p.in.hold)windUp(p,D);
  p.th-=dt;
  if(p.th<=0){p.th=AI.think[D]*rnd(1.25,.75);
-  if(holder!==p){p.in.hold=0;ai.carry=0}
+  p.in.sp=0;if(holder!==p){p.in.hold=0;ai.carry=0}
   if(holder===p)withPuck(p,D);
   else if(holder&&holder.team===p.team)support(p,holder,D);
   else defend(p,holder,D);
@@ -62,7 +62,8 @@ function withPuck(p,D){const s=atkDir(p.team),ai=p.ai,es=enemies(p),ms=mates(p),
   if(hyp(p.x,ahead)<5.5&&fd<3.5){const a=botAim(p,D,1.5);return act(p,{t:'shot',x:a[0],z:a[1]})}
   p.in.hold=1;ai.rel=cl(.98+AI.wind[D]*gauss(),.3,1.6);ai.carry=0}
  // beat the man
- if(foe&&fd<3&&p.sta>=1&&!p.in.hold&&((foe.x-p.x)*p.vx+(foe.z-p.z)*p.vz>0||foe.pk>0)&&Math.random()<(foe.pk>0?AI.deke[D]:AI.deke[D]*.45)){const side=(p.x>=foe.x?1:-1)*(Math.abs(p.x)>HW-4?-1:1);[p.in.mx,p.in.mz]=norm(side,s*.8);act(p,{t:'deke'})}
+ if(foe&&fd<3&&p.sta>=DEKE&&!p.gas&&!p.in.hold&&((foe.x-p.x)*p.vx+(foe.z-p.z)*p.vz>0||foe.pk>0)&&Math.random()<(foe.pk>0?AI.deke[D]:AI.deke[D]*.45)){const side=(p.x>=foe.x?1:-1)*(Math.abs(p.x)>HW-4?-1:1);[p.in.mx,p.in.mz]=norm(side,s*.8);act(p,{t:'deke'})}
+ p.in.sp=!p.in.hold&&p.sta>(ai.run?.35:1)&&ahead>7&&space(p.x,p.z+s*5,es)>3.2?1:0;ai.run=p.in.sp; // open ice: go
  // behind the net: come out front
  if(ahead<1.5){ai.x=(p.x>=0?1:-1)*8;ai.z=s*(GL-(Math.abs(p.x)>5?7:-3));return}
  // skate into open ice: try headings around the line to the net
@@ -84,11 +85,12 @@ function defend(p,holder,D){const k=M.puck,s=atkDir(p.team),own=-s,ai=p.ai,es=en
  const mine=k.tgt===p.i&&k.pass===p.team,shotOn=k.sh>0&&k.h<0;
  if(shotOn&&k.last>=0&&M.ps[k.last].team===p.team&&Math.abs(p.z-s*GL)<14){ai.x=cl(-k.x*.3+(p.i%2?2:-2),-3.5,3.5);ai.z=s*(GL-4.2);if(!mine&&r)return} // crash for rebounds
  if(r===0||mine){const d=hyp(k.x-p.x,k.z-p.z);
-  if(!holder){const t=cl(d/(p.h.spd+4),0,.9);ai.x=k.x+k.vx*t*.8;ai.z=k.z+k.vz*t*.8;if(d>6&&p.sta>=2&&Math.random()<.3)act(p,{t:'deke'});return}
+  if(!holder){const t=cl(d/(p.h.spd+4),0,.9);ai.x=k.x+k.vx*t*.8;ai.z=k.z+k.vz*t*.8;p.in.sp=d>4&&d<18&&p.sta>.7?1:0;return}
   // stay goal-side, close the gap, poke when the puck is in reach and he isn't mid-deke
   const gap=d>5?2.6:1.1,[gx,gz]=norm(-holder.x,own*GL-holder.z);ai.x=holder.x+holder.vx*[.12,.22,.34,.42][D]+gx*gap;ai.z=holder.z+holder.vz*[.12,.22,.3,.36][D]+gz*gap;
-  if((holder.z-p.z)*own>1.5&&d>3){ai.x=holder.x*.6;ai.z=holder.z+own*4;if(p.sta>=1&&Math.random()<.3)act(p,{t:'deke'})} // beaten: race back
-  if(d<2.7&&p.pkcd<=0&&p.slow<=0&&holder.got>.4){const[ux,uz]=norm(k.x-p.x,k.z-p.z),read=D<2||holder.dk<=0;if(read&&ux*p.fx+uz*p.fz>.72&&Math.random()<AI.poke[D])act(p,{t:'poke'})}
+  if((holder.z-p.z)*own>1.5&&d>3){ai.x=holder.x*.6;ai.z=holder.z+own*4;p.in.sp=p.sta>.2?1:0} // beaten: race back
+  if(d<2.7&&p.pkcd<=0&&p.slow<=0&&holder.got>.4){const[ux,uz]=norm(k.x-p.x,k.z-p.z),read=D<2||holder.dk<=0;if(read&&ux*p.fx+uz*p.fz>.72&&Math.random()<AI.poke[D])act(p,{t:'poke'});}
+  {const[hx,hz,hd]=norm(holder.x-p.x,holder.z-p.z);if(hd<2.2&&p.pkcd<=0&&p.slow<=0&&holder.got>.4&&holder.dk<=0&&hx*p.fx+hz*p.fz>.7&&Math.random()<AI.poke[D]*.8)act(p,{t:'poke'})}
   return}
  const threats=es.filter(e=>e!==holder).sort((a,b)=>xg(b.x,b.z,b.team)-xg(a.x,a.z,a.team)||b.z*own-a.z*own),m=threats[(r-1)%Math.max(1,threats.length)];
  if(m&&(r===1||m.z*own>4)){const src=holder||k,t=r===1?.3:.4;ai.x=m.x+(src.x-m.x)*t;ai.z=m.z+(src.z-m.z)*t*.6+own*1.5}

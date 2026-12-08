@@ -11,7 +11,7 @@ A landscape 3D arcade hockey game for phone and PC. Play at https://zanymany.git
 | Skate | Left stick | WASD |
 | Shoot | Hold Shoot, let go in the green, drag to aim | Hold and release left click |
 | Pass / call for it | Pass button, drag to aim | Space or right click |
-| Deke / burst | Deke button | Shift |
+| Deke / sprint | Deke button: tap / hold | Shift: tap / hold |
 | Poke check | Poke button | E, or left click on defence |
 
 ## Files

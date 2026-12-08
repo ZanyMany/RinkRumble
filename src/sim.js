@@ -33,10 +33,10 @@ function pushOut(o,px,pz,r,e){const[nx,nz,l]=norm(o.x-px,o.z-pz);if(l>=r||l===0)
 function segHit(o,r,s,e){const dx=s.x2-s.x1,dz=s.z2-s.z1,t=cl(((o.x-s.x1)*dx+(o.z-s.z1)*dz)/(dx*dx+dz*dz),0,1);return pushOut(o,s.x1+dx*t,s.z1+dz*t,r+s.w,e)}
 
 // Player fields the host sends to everyone online.
-const PF=['sup','fk','fkcd','edge','spn','sta','ch','dk','pk','slow','burst','g','as','tk','st','sog','pa','pc','pos','out'];
+const PF=['spr','gas','sup','fk','fkcd','edge','spn','sta','ch','dk','pk','slow','burst','g','as','tk','st','sog','pa','pc','pos','out'];
 function newPlayer(i,r){const h=HEROES[r.c]||HEROES[0];return{i,c:r.c,h,team:r.team,name:r.name,peer:r.peer||null,bot:!!r.bot,me:!!r.me,k:r.k||[0,0],
- x:0,z:0,vx:0,vz:0,fx:0,fz:atkDir(r.team),sta:2,ch:0,dk:0,dkr:0,pk:0,pkcd:0,slow:0,burst:0,rec:9,got:9,pcd:0,sw:0,call:0,out:0,sup:0,fk:0,fkcd:0,edge:0,spn:0,cutcd:0,spin:0,a0:null,nh:0,hl:0,hx:0,hz:0,ix:0,iz:0,spT:0,
- in:{mx:0,mz:0,hold:0,ax:0,az:0},acts:[],th:rnd(.2),ai:{x:0,z:0},g:0,as:0,tk:0,st:0,sog:0,pa:0,pc:0,pos:0}}
+ x:0,z:0,vx:0,vz:0,fx:0,fz:atkDir(r.team),sta:2,ch:0,dk:0,dkr:0,pk:0,pkcd:0,slow:0,burst:0,rec:9,got:9,pcd:0,sw:0,call:0,out:0,sup:0,fk:0,fkcd:0,edge:0,spn:0,cutcd:0,spin:0,a0:null,nh:0,hl:0,hx:0,hz:0,bl:null,ex:0,ez:0,spr:0,gas:0,rd:0,buf:null,
+ in:{mx:0,mz:0,hold:0,ax:0,az:0,sp:0},acts:[],th:rnd(.2),ai:{x:0,z:0},g:0,as:0,tk:0,st:0,sog:0,pa:0,pc:0,pos:0}}
 const newGoalie=t=>({team:t,x:0,z:-atkDir(t)*(GL-1),vx:0,vz:0,slow:0,lag:[],hold:0,sv:0,dn:0,j:0,n:0});
 function newMatch(cfg,roster){
  M={cfg,id:Math.floor(rnd(1e9)),seq:0,evs:[],ps:roster.map((r,i)=>newPlayer(i,r)),gs:[],
@@ -47,7 +47,7 @@ function newMatch(cfg,roster){
  else if(cfg.mode==='snipe'||cfg.mode==='onet'){M.dr={pts:0,streak:0,best:0,tg:0,t:0,side:1,ot:0};drillStart()}
  else faceoff();
  return M}
-const still=p=>Object.assign(p,{vx:0,vz:0,sta:2,ch:0,dk:0,dkr:0,pk:0,pkcd:0,slow:0,burst:0,rec:9,got:9,acts:[],pcd:0,fk:0,edge:0,spn:0,cutcd:0,spin:0,a0:null,nh:0,hx:0,hz:0});
+const still=p=>Object.assign(p,{vx:0,vz:0,sta:2,ch:0,dk:0,dkr:0,pk:0,pkcd:0,slow:0,burst:0,rec:9,got:9,acts:[],pcd:0,fk:0,spr:0,gas:0,rd:0,buf:null,bl:null,edge:0,spn:0,cutcd:0,spin:0,a0:null,nh:0,hx:0,hz:0});
 function resetPuck(){Object.assign(M.puck,{x:0,z:0,y:0,vx:0,vz:0,vy:0,h:-1,hot:0,sh:0,last:-1,prev:-1,pass:-1,tgt:-1,idle:0,kind:0,curl:0,nm:0,fh:0})}
 function faceoff(){
  const c=[0,0];
@@ -76,10 +76,10 @@ function aimX(p,fx,fz,reach){const s=atkDir(p.team),dz=(s*GL-M.puck.z)*s;if(dz<.
 function shotPlan(p,ax,az,aimed,hi,sup){
  const ch=p.ch,ot=!sup&&p.rec<.45,perf=!sup&&ch>=PERF[0]&&ch<=PERF[1],over=!sup&&ch>OVER,snap=!sup&&!ot&&p.dkr>0&&ch<.5,s=atkDir(p.team),k=M.puck;
  const fx=aimed?ax:p.fx,fz=aimed?az:p.fz,x=aimX(p,fx,fz,aimed?2.6:4),foe=near(p,enemies(p),2.4);
- let v=sup?p.h.shot*.5+25:p.h.shot*(snap?.92:ot?.98:perf?1.06:over?.72:.66+.34*Math.min(1,ch));if(hi&&!sup)v*=.96;if(!sup&&p.spin)v*=.8;
+ let v=sup?p.h.shot*.5+25:p.h.shot*(snap?.92:ot?.98:perf?1.06:over?.72:.66+.34*Math.min(1,ch));hi=cl(+hi||0,0,1);if(!sup)v*=1-.04*hi;if(!sup)v*=1-.2*Math.abs(cl(p.spin,-1,1));
  const D=x===null?0:hyp(x-k.x,s*GL-k.z);
  const r=sup||perf?.12:over?1.5:.16+D*((41-p.h.shot)*.0011+(foe?.018:0)+(ot?.014:0));
- return{fx,fz,x,y:hi?1.22:.3,r,v,over,snap,kind:sup?4:ot?2:perf?1:0,curl:sup?0:curlOf(p),D}}
+ return{fx,fz,x,y:.3+.92*hi,r,v,over,snap,kind:sup?4:ot?2:perf?1:0,curl:sup?0:curlOf(p),D}}
 // Where a curving puck crosses the goal line, stepped the same way the real one is.
 function crossing(a,v,c,s){const h=1/60;let x=M.puck.x,z=M.puck.z;for(let i=0;i<100;i++){a+=c*h;c*=Math.exp(-.8*h);v*=Math.exp(-.1*h);const nx=x+Math.sin(a)*v*h,nz=z+Math.cos(a)*v*h;if(nz*s>=GL){const t=(s*GL-z)/(nz-z);return x+(nx-x)*t}x=nx;z=nz}return null}
 // Solve the launch that lands on (tx,ty). A curve leaves wide and bends back to the same spot.
@@ -89,16 +89,18 @@ function launch(pl,team,tx,ty){const k=M.puck,s=atkDir(team),v=pl.v*(M.cfg.fast?
  if(curl){a-=curl*T*.5;for(let n=0;n<6;n++){const x=crossing(a,v,curl,s);if(x===null)break;a+=Math.atan2(tx-k.x,s*GL-k.z)-Math.atan2(x-k.x,s*GL-k.z)}}
  return{a,lift:D>24?2:cl((ty+11*T*T)/T,.5,9),curl,T:curl?T*1.25:T,v}}
 function fire(p,pl){const u=()=>cl(gauss()/1.6,-1,1),tx=pl.x+pl.r*u(),ty=pl.over?Math.max(.1,pl.y+1.3*u()):cl(pl.y+Math.min(pl.r*.6,.25)*u(),.08,1.45),l=launch(pl,p.team,tx,ty),a=l.a+(pl.x===null?.04*gauss():0);
- if(pl.snap&&pl.kind===0)move(p,8);if(l.curl)move(p,4);if(pl.kind===4)move(p,10);shoot(p,Math.sin(a),Math.cos(a),pl.v,pl.kind,l.lift,l.curl);M.puck.tx=tx}
+ if(pl.snap&&pl.kind===0)move(p,8);if(Math.abs(l.curl)>.3)move(p,4);if(pl.kind===4)move(p,10);shoot(p,Math.sin(a),Math.cos(a),pl.v,pl.kind,l.lift,l.curl);M.puck.tx=tx}
 // The flight a plan would take, for the aim display.
 function flight(pl,team){const l=launch(pl,team,pl.x,pl.y),k=M.puck,out=[],n=Math.min(60,Math.ceil(l.T*60));let x=k.x,z=k.z,y=.02,a=l.a,v=l.v,vy=l.lift,c=l.curl;for(let i=0;i<n;i++){const h=1/60;a+=c*h;c*=Math.exp(-.8*h);v*=Math.exp(-.1*h);x+=Math.sin(a)*v*h;z+=Math.cos(a)*v*h;vy-=22*h;y=Math.max(.02,y+vy*h);out.push([x,y,z]);if(z*atkDir(team)>=GL)break}return out}
-// Flick the movement stick sideways while winding up and the puck swings out that way, then bends back to the same spot.
+// While you hold Shoot, pushing the movement stick to one side bends the shot that way. It swings out, then comes back to the same spot.
 const curlOf=p=>cl(p.spin,-1,1),wrap=a=>((a+Math.PI*3)%TAU+TAU)%TAU-Math.PI;
-function aimSpin(p,dt){const I=p.in,jx=I.mx-p.ix,jz=I.mz-p.iz,f=1-Math.exp(-7*dt);p.ix+=jx*f;p.iz+=jz*f; // jx,jz: how suddenly the stick just moved
- if(!I.hold||p.bot||M.puck.h!==p.i){p.spT=0;return}
- const a=hyp(I.ax,I.az)>.1?Math.atan2(I.ax,I.az):Math.atan2(p.fx,p.fz),sx=Math.cos(a),sz=-Math.sin(a),jerk=jx*sx+jz*sz,now=I.mx*sx+I.mz*sz;
- if(Math.abs(jerk)>.6&&Math.abs(now)>.55&&jerk*now>0){p.spin=now>0?-1:1;p.spT=1.3}
- else if(p.spT>0&&(p.spT-=dt)<=0)p.spin=0}
+function aimSpin(p,dt){const I=p.in;p.ex=I.mx;p.ez=I.mz;
+ if(!I.hold||p.bot||p.nh||M.puck.h!==p.i){p.bl=null;return}
+ if(p.bl===null)p.ba=Math.atan2(p.fx,p.fz);const a=hyp(I.ax,I.az)>.1?Math.atan2(I.ax,I.az):p.ba,sx=Math.cos(a),sz=-Math.sin(a),now=I.mx*sx+I.mz*sz;
+ if(p.bl===null||hyp(I.mx,I.mz)<.3)p.bl=p.bl===null?now:0; // however the stick sat when you started is straight; so is letting go
+ const d=now-p.bl,want=hyp(I.mx,I.mz)<.3||Math.abs(d)<.22?0:-Math.sign(d)*cl((Math.abs(d)-.22)/.55,0,1);
+ p.spin+=(want-p.spin)*(1-Math.exp(-16*dt));if(Math.abs(p.spin)<.04)p.spin=0;
+ p.ex=I.mx-sx*d;p.ez=I.mz-sz*d} // bending the shot doesn't steer the skater
 // Skill moves, remembered for a few seconds so a goal can be called a highlight.
 const MOVES=['Juke','Spin-o-rama','Nutmeg','Fake','Curve','Top shelf','Ankle breaker','Cutback','Snap shot','Five-hole','Super shot'];
 function move(p,id){M.mv.push([p.i,id,M.t]);if(M.mv.length>12)M.mv.shift();p.st+=.1;if(id!==10&&!(id===7&&M.t-(p.lc??-9)<4))charge(p,id===6?.16:.09);if(id===7)p.lc=M.t;ev('move',p.i,id)}
@@ -134,36 +136,52 @@ function act(p,a){if(M.ph!=='play'||p.out)return;const[dx,dz,len]=norm(+a.x||0,+
  if(a.t==='gadget'&&p.fkcd<=0&&p.fk<=0){p.fk=5;ev('armed',p.i);return}
  if(a.t==='super'){if(has&&p.sup>=1)superShot(p,dx,dz,a.hi);return}
  if(a.t==='shot'&&has&&p.fk>0){p.fk=0;p.fkcd=4;p.sw=.3;return fake(p)} // gadget armed: this one's a fake
+ if(a.t==='shot'&&!has){p.buf={t:.3,a};return} // let go just before the pass arrives: one-timer
  if(a.t==='shot'&&has)fire(p,shotPlan(p,dx,dz,aimed,a.hi));
  if(a.t==='fake'||(a.t==='deke'&&has&&p.in.hold&&p.ch>.2)){if(has&&p.ch>.2)fake(p);return}
  if(a.t==='pass'){if(has){const b=aimed?bestPass(p,dx,dz):bestPass(p);if(b)doPass(p,b.q);else{const d=aimed?[dx,dz]:[p.fx,p.fz];shoot(p,d[0],d[1],20,3)}}else{p.call=2;ev('call',p.i)}}
- if(a.t==='deke'&&p.sta>=1){p.sta--;if(has)deke(p,a);else p.burst=.9;ev('deke',p.i,has?1:0)}
- if(a.t==='poke'&&!has&&p.pkcd<=0){p.pk=.17;p.pkcd=.75;p.vx+=p.fx*3.5;p.vz+=p.fz*3.5;ev('poke',p.i)}}
+ if(a.t==='deke'&&has&&p.sta>=DEKE&&!p.gas){p.sta-=DEKE;p.rd=.6;deke(p,a);ev('deke',p.i,1)}
+ if(a.t==='poke'&&!has&&p.pkcd<=0){const k=M.puck,h=k.h>=0?M.ps[k.h]:null;
+  if(!p.bot&&h&&h.team!==p.team){const near1=hyp(k.x-p.x,k.z-p.z)<hyp(h.x-p.x,h.z-p.z)?k:h,[ux,uz,d]=norm(near1.x-p.x,near1.z-p.z);if(d<4.5){p.fx=ux;p.fz=uz;p.sw=.12}} // reach for him, not where you happen to face
+  p.pk=.2;p.pkcd=.7;p.vx+=p.fx*5;p.vz+=p.fz*5;ev('poke',p.i)}}
+// From the front or side a poke takes the puck. From behind, his body shields it while he has energy: each poke
+// drains him and slows him, and once he's tired the next one takes it.
+const DEKE=.7,TIRED=.5;
 function pokeStep(p,dt){const k=M.puck,h=k.h>=0?M.ps[k.h]:null;p.pk-=dt;
  if(h&&h.team!==p.team&&h.got>.4){const R=.95+(p.h.reach||0)+(h.dk<=0&&h.dkr>0?.2:0)-(h.h.hands-1)*.3;
   const d=Math.min(hyp(p.x+p.fx*1.75-k.x,p.z+p.fz*1.75-k.z),hyp(p.x+p.fx*.9-k.x,p.z+p.fz*.9-k.z));
-  const[hx,hz]=norm(k.x-h.x,k.z-h.z),[qx,qz]=norm(p.x-h.x,p.z-h.z);
-  if(d<R&&hx*qx+hz*qz>-.25){p.pk=0;if(h.dk>0){p.slow=.7;h.st+=.5;ev('deked',p.i)}else{const[nx,nz]=norm(p.fx+rnd(.5,-.5),p.fz+rnd(.5,-.5));loose(nx*8,nz*8);p.tk++;p.st+=.7;charge(p,.12);k.last=p.i;k.prev=-1;ev('steal',p.i)}return}}
- if(p.pk<=0)p.slow=Math.max(p.slow,.4)}
+  const[hx,hz]=norm(k.x-h.x,k.z-h.z),[qx,qz,hd]=norm(p.x-h.x,p.z-h.z),open=d<R&&hx*qx+hz*qz>-.25,body=hd<2.4+(p.h.reach||0)&&-(qx*p.fx+qz*p.fz)>.5;
+  if(open||body){p.pk=0;
+   if(h.dk>0){p.slow=.7;h.st+=.5;ev('deked',p.i)}
+   else if(open||h.gas||h.sta<TIRED){const[nx,nz]=norm(p.fx+rnd(.5,-.5),p.fz+rnd(.5,-.5)),v=open?8:4;loose(nx*v+h.vx*.4,nz*v+h.vz*.4);h.slow=Math.max(h.slow,.3);p.tk++;p.st+=.7;charge(p,.12);k.last=p.i;k.prev=-1;ev('steal',p.i)}
+   else{h.sta=Math.max(0,h.sta-.6/h.h.hands);h.rd=.9;h.slow=Math.max(h.slow,.22);p.pkcd=.5;p.st+=.2;ev('press',p.i,h.i)}
+   return}}
+ if(p.pk<=0)p.slow=Math.max(p.slow,.32)}
+// Energy: sprinting burns it , dekes cost a chunk, coasting wins it back. Run out and you're gassed.
+function energy(p,dt){const C=M.cfg,I=p.in,has=M.puck.h===p.i,going=hyp(I.mx,I.mz)>.4,easy=C.stam||C.free&&p.me;
+ p.spr=I.sp&&going&&!p.gas&&p.sta>0&&!(has&&I.hold)&&M.ph==='play'?1:0;
+ if(p.spr){p.sta-=dt*(has?.56:.5)/Math.sqrt(p.h.hands)*(easy?.4:1);p.rd=.5;if(p.sta<=0){p.sta=0;p.gas=1;ev('gassed',p.i)}}
+ else if((p.rd-=dt)<=0)p.sta=Math.min(2,p.sta+dt*p.h.hands*(easy?1.6:going?.36:.6));
+ if(p.gas&&p.sta>.6)p.gas=0}
 
 // ----- skating -----
 // Edges: sideways speed is carved into forward speed instead of vanishing, hard reversals brake first,
 // and a defender backing away from the puck keeps facing it.
-function moveP(p,dt){if(p.cutcd>0)p.cutcd-=dt;const k=M.puck,has=k.h===p.i,I=p.in,slick=M.cfg.ice?.45:1,[mx,mz,ml0]=norm(I.mx,I.mz),ml=Math.min(1,ml0);
- const top=p.h.spd*(has?.93+(p.h.hands-1)*.06:1)*(p.burst>0?1.36:1)*(p.slow>0?.62:1)*(has&&I.hold?.8:1)*(1+p.edge*.1);
+function moveP(p,dt){if(p.cutcd>0)p.cutcd-=dt;const k=M.puck,has=k.h===p.i,I=p.in,slick=M.cfg.ice?.45:1,bend=has&&I.hold&&!p.bot,[mx,mz,ml0]=bend?norm(p.ex,p.ez):norm(I.mx,I.mz),ml=Math.min(1,ml0);
+ const top=p.h.spd*(has?(p.spr?.95:.93)+(p.h.hands-1)*.06:1)*(p.burst>0?1.3:p.spr?1.22:p.gas?.9:1)*(p.slow>0?.62:1)*(has&&I.hold?.8:1)*(1+p.edge*.1);
  const[kx,kz,kd]=norm(k.x-p.x,k.z-p.z),foe=k.h>=0&&M.ps[k.h].team!==p.team;
  {const f=1-Math.exp(-3.2*dt);p.hx+=(p.vx-p.hx)*f;p.hz+=(p.vz-p.hz)*f} // where you were heading a moment ago: what a juke is measured against
- p.back=foe&&kd<12&&ml>.2&&p.burst<=0&&mx*kx+mz*kz<.25;
+ p.back=foe&&kd<12&&ml>.2&&!p.spr&&mx*kx+mz*kz<.25;
  if(p.dk<=0){
   {const s0=hyp(p.vx,p.vz),c=s0>1?(p.vx*mx+p.vz*mz)/s0:1;p.edge=cl(p.edge+(ml>.5&&s0>6&&c<.97&&c>.3?dt*1.3:-dt*.4),0,1); // linking turns builds speed
    if(ml>.7&&s0>7.5&&c<-.6&&p.cutcd<=0&&p.slow<=0&&!(p.bot&&M.cfg.diff<2)){p.vx=mx*s0*.6;p.vz=mz*s0*.6;p.cutcd=1.2;p.edge=0;if(!p.bot)move(p,7)}}
-  if(ml>.1){let va=p.vx*mx+p.vz*mz,lx=p.vx-mx*va,lz=p.vz-mz*va;const l0=hyp(lx,lz),grip=Math.exp(-6.2*slick*dt);lx*=grip;lz*=grip;
+  if(ml>.1){let va=p.vx*mx+p.vz*mz,lx=p.vx-mx*va,lz=p.vz-mz*va;const l0=hyp(lx,lz),grip=Math.exp(-7.8*slick*dt);lx*=grip;lz*=grip;
    if(va>0)va=Math.min(Math.max(va,top),va+l0*(1-grip)*.5);
-   const tv=top*ml*(p.back?.9:1);va+=(tv-va)*(1-Math.exp(-(va<0?7:va<tv?3.5:2.4)*slick*dt));
+   const tv=top*ml*(p.back?.9:1);va+=(tv-va)*(1-Math.exp(-(va<0?9:va<tv?4.4:2.8)*slick*dt));
    p.vx=mx*va+lx;p.vz=mz*va+lz}
-  else{const f=Math.exp(-1.9*slick*dt);p.vx*=f;p.vz*=f}}
+  else{const f=Math.exp(-2.4*slick*dt);p.vx*=f;p.vz*=f}}
  const aim=has&&I.hold&&hyp(I.ax,I.az)>.1;
- if((ml>.15||aim)&&p.sw<=0){const a=Math.atan2(p.fx,p.fz),b=aim?Math.atan2(I.ax,I.az):p.back?Math.atan2(kx,kz):Math.atan2(mx,mz),d=((b-a+Math.PI*3)%TAU)-Math.PI,na=a+d*(1-Math.exp(-12*dt));p.fx=Math.sin(na);p.fz=Math.cos(na)}
+ if((ml>.15&&!bend||aim)&&p.sw<=0){const a=Math.atan2(p.fx,p.fz),b=aim?Math.atan2(I.ax,I.az):p.back?Math.atan2(kx,kz):Math.atan2(mx,mz),d=((b-a+Math.PI*3)%TAU)-Math.PI,na=a+d*(1-Math.exp(-15*dt));p.fx=Math.sin(na);p.fz=Math.cos(na)}
  if(p.spn>0){const a=Math.atan2(p.fx,p.fz)+TAU/.46*dt*(p.sd||1);p.fx=Math.sin(a);p.fz=Math.cos(a)}
  p.x+=p.vx*dt;p.z+=p.vz*dt;const hit=bounds(p,PR,.2);if(hit>8&&p.bh!==1)ev('board',p.i,hit|0);p.bh=hit>0?1:0;
  for(const s of NET)segHit(p,PR,s,.1);for(const s of MOUTH)segHit(p,PR,s,0);for(const o of M.obs)pushOut(p,o[0],o[1],o[2]+PR,.6);
@@ -173,7 +191,7 @@ function jostle(a,b){const[nx,nz,d]=norm(b.x-a.x,b.z-a.z);if(d>=PR*2||d===0)retu
 
 // ----- match flow -----
 function step(dt0){
- const C=M.cfg,dt=dt0*(C.spd===1?.85:C.spd===2?1.18:1),k=M.puck;M.t+=dt;
+ const C=M.cfg,dt=dt0*(C.spd===1?.8:C.spd===2?1.14:.93),k=M.puck;M.t+=dt;
  if(M.ph==='count'){M.pt-=dt;if(M.pt<=0){M.ph='play';ev('go')}for(const p of M.ps)p.acts=[];return}
  if(M.ph==='end'){M.pt+=dt;return}
  if(M.ph==='goal'){M.pt-=dt;if(M.pt<=0){
@@ -187,9 +205,10 @@ function step(dt0){
  for(const p of M.ps){if(p.out){p.acts=[];continue}
   if(p.fk>0){p.fk-=dt;if(p.fk<=0){p.fk=0;p.fkcd=1}}if(M.ph==='play')charge(p,dt*(C.free?.25:.007));
   for(const q of['slow','fkcd','spn','burst','dk','dkr','pkcd','pcd','sw','call'])if(p[q]>0)p[q]-=dt;
-  p.rec+=dt;p.got+=dt;if(k.h===p.i)p.pos+=dt;p.sta=Math.min(2,p.sta+dt*p.h.hands*(C.stam||C.free&&p.me?1.6:.36));
-  if(p.bot){if(M.ph==='play')think(p,dt);else p.in.mx=p.in.mz=p.in.hold=0}
+  p.rec+=dt;p.got+=dt;if(k.h===p.i)p.pos+=dt;energy(p,dt);
+  if(p.bot){if(M.ph==='play')think(p,dt);else p.in.mx=p.in.mz=p.in.hold=p.in.sp=0}
   while(p.acts.length)act(p,p.acts.shift());
+  if(p.buf){if((p.buf.t-=dt)<=0)p.buf=null;else if(k.h===p.i){const a=p.buf.a;p.buf=null;act(p,a)}}
   if(!p.in.hold)p.nh=0;aimSpin(p,dt);if(p.in.hold&&!p.nh&&k.h===p.i)p.ch+=dt/.85;else{p.ch=0;p.spin=0}
   moveP(p,dt);if(p.pk>0&&M.ph==='play')pokeStep(p,dt)}
  for(let i=0;i<M.ps.length;i++)for(let j=i+1;j<M.ps.length;j++)if(!M.ps[i].out&&!M.ps[j].out)jostle(M.ps[i],M.ps[j]);
