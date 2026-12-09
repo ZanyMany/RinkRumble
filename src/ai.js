@@ -62,7 +62,9 @@ function withPuck(p,D){const s=atkDir(p.team),ai=p.ai,es=enemies(p),ms=mates(p),
   if(hyp(p.x,ahead)<5.5&&fd<3.5){const a=botAim(p,D,1.5);return act(p,{t:'shot',x:a[0],z:a[1]})}
   p.in.hold=1;ai.rel=cl(.98+AI.wind[D]*gauss(),.3,1.6);ai.carry=0}
  // beat the man
- if(foe&&fd<3&&p.sta>=DEKE&&!p.gas&&!p.in.hold&&((foe.x-p.x)*p.vx+(foe.z-p.z)*p.vz>0||foe.pk>0)&&Math.random()<(foe.pk>0?AI.deke[D]:AI.deke[D]*.45)){const side=(p.x>=foe.x?1:-1)*(Math.abs(p.x)>HW-4?-1:1);[p.in.mx,p.in.mz]=norm(side,s*.8);act(p,{t:'deke'})}
+ if(foe&&fd<3&&p.sta>=DEKE&&!p.gas&&!p.in.hold&&((foe.x-p.x)*p.vx+(foe.z-p.z)*p.vz>0||foe.pk>0)&&Math.random()<(foe.pk>0?AI.deke[D]:AI.deke[D]*.45)){const side=(p.x>=foe.x?1:-1)*(Math.abs(p.x)>HW-4?-1:1),[vx,vz,sp]=norm(p.vx,p.vz);
+  if(D>1&&sp>6&&fd<2.4&&Math.random()<.3)[p.in.mx,p.in.mz]=norm(-vx-vz*side*.35,-vz+vx*side*.35); // spin away from him
+  else[p.in.mx,p.in.mz]=norm(side,s*.8);act(p,{t:'deke'})}
  p.in.sp=!p.in.hold&&p.sta>(ai.run?.35:1)&&ahead>7&&space(p.x,p.z+s*5,es)>3.2?1:0;ai.run=p.in.sp; // open ice: go
  // behind the net: come out front
  if(ahead<1.5){ai.x=(p.x>=0?1:-1)*8;ai.z=s*(GL-(Math.abs(p.x)>5?7:-3));return}

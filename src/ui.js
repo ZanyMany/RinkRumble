@@ -19,7 +19,7 @@ let had=owned();
 function checkNew(){const n=owned();for(const t in ITEMS)ITEMS[t].forEach((x,i)=>{if(n.has(t+i)&&!had.has(t+i))fresh.push(x[0]+(t==='hat'?'':' '+t))});had=n}
 function tally(k,n=1){life[k]=(life[k]||0)+n;store.set('life',life);checkNew()}
 // ----- screens -----
-const SCR=['home','custom','friends','lobby','hud','pmod','emod','locker','setm','cup','skills'];
+const SCR=['home','custom','friends','lobby','hud','pmod','emod','locker','setm','cup','skills','guide'];
 function show(...on){for(const s of SCR)$(s).classList.toggle('on',on.includes(s));if(on.includes('emod'))$('msg').style.display='none';const f=document.activeElement;if(f&&f.blur&&f!==document.body)f.blur()}
 let homeH=null;
 function homeHero(){if(homeH){sc.remove(homeH);dispose(homeH)}homeH=makeHero(hero,myCol(),0,[look.stick,look.hat],NUMS[hero]);if(hero===1)homeH.scale.setScalar(1.1);sc.add(homeH);
@@ -36,6 +36,7 @@ function rosterFor(cfg,humans){const r=[],c=[0,0],cap=[cfg.a,cfg.b];
 function start(cfg,kind,roster){last={cfg,kind};newMatch(cfg,roster||rosterFor(cfg,[{c:hero,name:myName(),me:1,t:0,k:[look.stick,look.hat]}]));begin()}
 function begin(){if(homeH){sc.remove(homeH);dispose(homeH);homeH=null}fresh=[];rec=[];replay=null;rpT=0;me=M.ps.find(p=>p.me)||null;buildScene();mode='match';paused=false;queue=[];letGo();hudK='';tacc=0;$('s1').style.display=M.dr?'none':'';hype=0;swell=.3;
  $('fp').classList.toggle('on',!!M.cfg.free);$('fpg').textContent='Goalies: '+(M.cfg.goalies?'on':'off');$('fpd').textContent=DIFFS[M.cfg.diff]+' bots';show('hud');doCam(0,1);
+ if(!net&&!M.cfg.mode&&!M.cfg.free&&!store.get('guided',0)){store.set('guided',1);openGuide(null)}
  if(M.dr)toast(M.cfg.mode==='snipe'?'Corner Sniper':'One-timer drill',M.cfg.mode==='snipe'?'Hit the red target. A perfect wind-up lifts the puck high':'Skate to the slot and shoot as the pass arrives','#fff',2400);else if(M.cfg.free)toast('Free play','','#fff',1200)}
 const quickDiff=()=>tro<30?0:tro<90?1:tro<200?2:3,base={map:0,goalies:1,fast:0,stam:0,spd:0,puck:0,ice:0};
 const MODES={quick:()=>({...base,a:size,b:size,time:150,goals:5,diff:quickDiff()}),free:()=>({...base,a:1,b:0,time:0,goals:0,diff:1,stam:1,free:1}),
@@ -75,7 +76,7 @@ function openSettings(from){setBack=from;const o=$('sets');o.textContent='';
  const pick=(k,l,vs,f)=>optRow(o,l,vs,()=>set[k],v=>{set[k]=v;saveSet();if(f)f()});
  pick('zoom','Camera',[[0,'Close'],[1,'Normal'],[2,'Far']]);pick('gfx','Graphics',[[0,'Auto'],[1,'High'],[2,'Low']],()=>setQuality(set.gfx===2?0:2));pick('shake','Screen shake',OO);pick('replay','Goal replays',OO);
  if(coarse)pick('btn','Button size',[[0,'Small'],[1,'Normal'],[2,'Large']]);
- else{const w=el('div','wide');w.append(el('div','lab','Keys (click one, then press a key)'));const g=el('div','grid');for(const k in KEYS0){const b=el('button','it');const draw=()=>{b.textContent='';b.append(el('b','',{up:'Up',left:'Left',down:'Down',right:'Right',pass:'Pass',deke:'Deke (tap) / sprint (hold)',poke:'Poke check',lift:'Aim high (hold)',gadget:'Fake',super:'Super shot'}[k]),el('small','',rebind===b.fn&&b.fn?'Press a key…':set.keys[k].replace(/^Key|^Digit/,'')))};b.onclick=()=>{b.fn=code=>{rebind=null;if(code!=='Escape'){for(const q in set.keys)if(set.keys[q]===code)set.keys[q]=set.keys[k];set.keys[k]=code;saveSet()}openSettings(setBack)};rebind=b.fn;draw()};draw();g.append(b)}w.append(g);o.append(w)}
+ else{const w=el('div','wide');w.append(el('div','lab','Keys (click one, then press a key)'));const g=el('div','grid');for(const k in KEYS0){const b=el('button','it');const draw=()=>{b.textContent='';b.append(el('b','',{up:'Up',left:'Left',down:'Down',right:'Right',shoot:'Shoot (hold) / poke',pass:'Pass',deke:'Deke (tap) / sprint (hold)',poke:'Poke check',lift:'Aim high (hold)',gadget:'Fake',super:'Super shot'}[k]),el('small','',rebind===b.fn&&b.fn?'Press a key…':set.keys[k].replace(/^Key|^Digit/,'')))};b.onclick=()=>{b.fn=code=>{rebind=null;if(code!=='Escape'){for(const q in set.keys)if(set.keys[q]===code)set.keys[q]=set.keys[k];set.keys[k]=code;saveSet()}openSettings(setBack)};rebind=b.fn;draw()};draw();g.append(b)}w.append(g);o.append(w)}
  show('setm')}
 $('nick').value=nick;$('nick').oninput=e=>{nick=e.target.value.replace(/[^\p{L}\p{N} _.-]/gu,'').slice(0,10).trim();store.set('nick',nick);sendMe()};
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('button')&&!e.target.closest('#prev,#next'))sfx.click()});
@@ -86,7 +87,7 @@ for(const b of document.querySelectorAll('.home'))b.onclick=()=>{nextGoal();show
 $('setb').onclick=()=>{rebind=null;setBack==='pmod'?show('hud','pmod'):show('home')};$('cupgo').onclick=()=>play('cup');$('gosn').onclick=()=>play('snipe');$('gosc').onclick=()=>play('school');$('goot').onclick=()=>play('onet');
 $('cgo').onclick=()=>{if(net){show('lobby');drawLobby()}else start({...custom},'custom')};
 $('pause').onclick=()=>{if($('pmod').classList.contains('on'))return $('resume').click();paused=!net;letGo();$('ptitle').textContent=net?'Game menu':'Paused';$('restart').style.display=net||(last&&last.kind==='cup')?'none':'';show('hud','pmod')};
-$('resume').onclick=()=>{paused=false;lastT=0;show('hud')};$('pset').onclick=()=>openSettings('pmod');$('restart').onclick=()=>MODES[last.kind]?play(last.kind):start(last.cfg,last.kind);
+$('resume').onclick=()=>{paused=false;lastT=0;show('hud')};$('pctl').onclick=()=>openGuide('pmod');$('gok').onclick=()=>{if(guideBack==='pmod')return show('hud','pmod');paused=false;lastT=0;show('hud')};$('pset').onclick=()=>openSettings('pmod');$('restart').onclick=()=>MODES[last.kind]?play(last.kind):start(last.cfg,last.kind);
 $('quit').onclick=$('emenu').onclick=()=>{if(last&&last.kind==='cup'&&M&&M.ph!=='end'){cup=0;store.set('cup',0)}goHome()};
 $('again').onclick=()=>{if(net)return hostStart();if(last.kind==='cup')return cup?play('cup'):openCupFromMatch();MODES[last.kind]?play(last.kind):start(last.cfg,last.kind)};
 function openCupFromMatch(){goHome();openCup()}
