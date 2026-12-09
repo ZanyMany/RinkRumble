@@ -3,9 +3,9 @@ const $=id=>document.getElementById(id);
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('rr_'+k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem('rr_'+k,JSON.stringify(v))}catch(e){}}};
 const num=(v,a,b,d=0)=>Number.isFinite(v)?cl(v,a,b):d;
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
-const KEYS0={up:'KeyW',left:'KeyA',down:'KeyS',right:'KeyD',pass:'Space',deke:'ShiftLeft',poke:'KeyE',lift:'KeyQ',gadget:'KeyR',super:'KeyF'};
+const KEYS0={up:'KeyW',left:'KeyA',down:'KeyS',right:'KeyD',shoot:'KeyJ',pass:'Space',deke:'ShiftLeft',poke:'KeyE',lift:'KeyQ',gadget:'KeyR',super:'KeyF'};
 const set=Object.assign({vol:store.get('snd',true)?.8:0,fx:.9,amb:.6,zoom:1,gfx:0,replay:1,shake:calm?0:1,btn:1},store.get('set',{}));
-set.keys=Object.assign({},KEYS0,set.keys);
+set.keys=Object.assign({},KEYS0,set.keys);if(Object.keys(set.keys).some(k=>k!=='shoot'&&set.keys[k]===set.keys.shoot))set.keys.shoot='KeyK'; // a key saved before Shoot had one
 const saveSet=()=>store.set('set',set);
 
 // Everything is synthesised: effects and ambience each have a bus into one compressor.
@@ -22,6 +22,9 @@ function wake(){try{
 function mix(){if(!snd.ac)return;snd.master.gain.value=set.vol;snd.fx.gain.value=set.fx;snd.amb.gain.value=set.amb}
 for(const e of['pointerdown','keydown','touchend'])addEventListener(e,wake);
 const vary=()=>.94+Math.random()*.12;
+// The same sound twice in a few frames only blurs: each kind gets a short gap.
+const gapT={},gap=(k,ms)=>{const n=performance.now();if(n-(gapT[k]||0)<ms)return false;gapT[k]=n;return true};
+function sweep(f0,f1,t,v=.2,q=2,at=0){const A=snd.ac;if(!A||!set.vol)return;const s=A.createBufferSource(),b=A.createBiquadFilter(),g=A.createGain(),n=A.currentTime+at;s.buffer=snd.noise;b.type='bandpass';b.Q.value=q;b.frequency.setValueAtTime(f0,n);b.frequency.exponentialRampToValueAtTime(f1,n+t);g.gain.setValueAtTime(.001,n);g.gain.exponentialRampToValueAtTime(v,n+t*.35);g.gain.exponentialRampToValueAtTime(.001,n+t);s.connect(b).connect(g).connect(snd.fx);s.start(n,Math.random());s.stop(n+t)}
 function tone(f,f2,t,v=.15,type='square',at=0,bus){const A=snd.ac;if(!A||!set.vol)return;const o=A.createOscillator(),g=A.createGain(),n=A.currentTime+at;o.type=type;o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(Math.max(20,f2),n+t);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+t);o.connect(g).connect(bus||snd.fx);o.start(n);o.stop(n+t)}
 function hiss(f,t,v=.3,at=0,q=1){const A=snd.ac;if(!A||!set.vol)return;const s=A.createBufferSource(),b=A.createBiquadFilter(),g=A.createGain(),n=A.currentTime+at;s.buffer=snd.noise;b.type='bandpass';b.frequency.value=f*vary();b.Q.value=q;g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+t);s.connect(b).connect(g).connect(snd.fx);s.start(n,Math.random());s.stop(n+t)}
 const sfx={
@@ -29,15 +32,23 @@ const sfx={
  wrist(p){hiss(1900,.07,.25+p*.2);tone(340*vary(),150,.08,.12,'triangle')},
  slap(p){hiss(900,.14,.5+p*.3);hiss(3000,.05,.4);tone(190*vary(),55,.22,.32,'triangle')},
  perfect(){sfx.slap(1);tone(90,40,.4,.35,'sine');tone(1400,1900,.18,.06,'sine',.02)},
+ onet(){hiss(3800,.05,.6);hiss(1100,.12,.45);tone(260*vary(),60,.2,.32,'triangle');tone(2100,2600,.08,.05,'sine',.01)},
+ tock(){hiss(3200,.035,.35,0,2);tone(980*vary(),620,.05,.1,'triangle')},
+ whiff(){sweep(1800,3800,.16,.09,1.2)},
+ spin(){sweep(2200,5200,.42,.2,1.4)},
+ juke(){sweep(5200,2600,.18,.22,1)},
+ scrape(v=1){if(gap('scrape',200)){hiss(4600,.28,.16+v*.14,0,.6);hiss(2200,.2,.1+v*.08,.02,.8)}},
+ tick(){tone(1500,1500,.035,.05,'sine')},
+ buzzer(){for(const f of[130,164])tone(f,f*.99,1.1,.11,'sawtooth');crowdSwell(.9)},
  pass(){hiss(1500,.06,.22);tone(420*vary(),300,.05,.07,'triangle')},
- catch(){hiss(1100,.05,.2);tone(260*vary(),210,.05,.08,'triangle')},
- board(v,glass){glass?(hiss(700,.22,.15+v*.3,0,.7),tone(240,190,.16,.06,'sine')):(hiss(260,.12,.2+v*.45),tone(95*vary(),60,.12,.15+v*.15,'sine'))},
+ catch(v=.6){if(gap('catch',60)){hiss(1100,.05,.1+v*.15);tone(260*vary(),210,.05,.04+v*.06,'triangle')}},
+ board(v,glass){if(!gap('board',70))return;glass?(hiss(700,.22,.15+v*.3,0,.7),tone(240,190,.16,.06,'sine')):(hiss(260,.12,.2+v*.45),tone(95*vary(),60,.12,.15+v*.15,'sine'))},
  post(){for(const[f,v]of[[1480,.16],[2310,.09],[3620,.05]])tone(f*vary(),f*.97,.55,v,'sine')},
  save(v){hiss(330,.13,.45+v*.2);tone(130*vary(),70,.14,.25,'sine');crowdSwell(.35)},
- steal(){hiss(2000,.06,.3);tone(500,820,.09,.08)},
+ steal(){sfx.tock();tone(500,820,.09,.07,'square',.03)},
  poke(){hiss(1700,.07,.16)},
- deke(){hiss(4200,.2,.28,0,.8)},
- thud(v){hiss(190,.12,.25+v*.2);tone(85,50,.12,.15,'sine')},
+ deke(){if(gap('deke',90))hiss(4200,.2,.22,0,.8)},
+ thud(v){if(!gap('thud',60))return;hiss(190,.12,.25+v*.2);tone(85,50,.12,.15,'sine')},
  whistle(){for(let i=0;i<5;i++)tone(2250+(i%2)*90,2250+(i%2)*90,.06,.07,'sine',i*.05)},
  horn(){for(const f of[185,233,277])tone(f,f*.985,1.7,.12,'sawtooth');crowdSwell(1)},
  sad(){tone(220,165,.7,.1,'sawtooth');crowdSwell(.3)},

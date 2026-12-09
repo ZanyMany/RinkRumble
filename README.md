@@ -9,10 +9,14 @@ A landscape 3D arcade hockey game for phone and PC. Play at https://zanymany.git
 | Move | Touch | Keyboard and mouse |
 |---|---|---|
 | Skate | Left stick | WASD |
-| Shoot | Hold Shoot, let go in the green, drag to aim | Hold and release left click |
+| Shoot | Hold the right side, let go in the green | Hold left click (or J), let go in the green |
+| Aim a shot | Drag up or down for that side of the net, toward the net to go high | Point at the spot on the net, high or low |
+| Curve a shot | While winding up, push the left stick up or down | While winding up, press W or S |
 | Pass / call for it | Pass button, drag to aim | Space or right click |
 | Deke / sprint | Deke button: tap / hold | Shift: tap / hold |
-| Poke check | Poke button | E, or left click on defence |
+| Poke check | Shoot button turns red: tap it | E, or left click on defence |
+
+A short controls card appears on your first match and any time from the pause menu.
 
 ## Files
 
@@ -33,6 +37,7 @@ A landscape 3D arcade hockey game for phone and PC. Play at https://zanymany.git
 - `node test/drills.js`: drills, shootouts and custom rules
 - `node test/skills.js`: skill moves, and how much they help
 - `node test/landing.js`: checks shots land inside the circle players are shown
+- `node test/controls.js`: skating, turning, curves, spins, jukes, aim and poke checks work the same in every direction
 
 ## Online play
 
