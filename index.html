@@ -81,7 +81,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--y);touch-action:none
 <div id="cup" class="scr sheet"><h2 class="t">Rumble Cup</h2><p class="hint" id="cupn"></p><div id="cupl"></div><div class="row foot"><button class="bt home" data-esc>Back</button><button class="bt y" id="cupgo"></button></div></div>
 <div id="skills" class="scr sheet"><h2 class="t">Skills</h2><div class="cols"><div class="card"><b>Move School</b><p>Learn jukes, spins, fakes, curve shots and top corners, one at a time.</p><div class="row"><span></span><button class="bt y" id="gosc">Start</button></div></div><div class="card"><b>Corner Sniper</b><p>60 seconds, no goalie. Hit the red target. Aim high for the top corners.</p><div class="row"><span id="sb"></span><button class="bt y" id="gosn">Start</button></div></div><div class="card"><b>One-timers</b><p>60 seconds against a goalie. Shoot right as the pass arrives. One-timers count double.</p><div class="row"><span id="ob"></span><button class="bt y" id="goot">Start</button></div></div></div><div class="row foot"><button class="bt home" data-esc>Back</button></div></div>
 <div id="locker" class="scr"><div class="side"><h2 class="t">Locker</h2><div id="lk"></div><button class="bt y home" data-esc>Done</button></div></div>
-<div id="friends" class="scr sheet"><h2 class="t">Play with friends</h2><p class="hint">Everyone opens the Claude version of this game on their own device, signed in. Invite them from its Share menu first.</p><div class="cols"><div class="card"><b>Start a game</b><p>You get a code to share. Your device runs the match, so keep it open.</p><button class="bt y" id="fhost">Host a game</button></div><div class="card"><b>Join a game</b><p>Type the host’s 4-letter code. You can rejoin with the same code.</p><div class="row"><input id="jc" maxlength="4" placeholder="Code" aria-label="Game code" autocomplete="off"><button class="bt y" id="fjoin">Join</button></div></div></div><div class="row foot"><button class="bt home" id="fback" data-esc>Back</button></div></div>
+<div id="friends" class="scr sheet"><h2 class="t">Play with friends</h2><p class="hint">Works on Wi-Fi or mobile data. Everyone needs the same version: reload the game first.</p><div class="cols"><div class="card"><b>Start a game</b><p>You get a code to share. Your device runs the match, so keep it open.</p><button class="bt y" id="fhost">Host a game</button></div><div class="card"><b>Join a game</b><p>Type the host’s 4-letter code. You can rejoin with the same code.</p><div class="row"><input id="jc" maxlength="4" placeholder="Code" aria-label="Game code" autocomplete="off"><button class="bt y" id="fjoin">Join</button></div></div></div><div class="row foot"><button class="bt home" id="fback" data-esc>Back</button></div></div>
 <div id="lobby" class="scr sheet"><div class="t" id="code"></div><p class="hint" id="lh" style="text-align:center"></p><div class="cols"><div><div class="lab">Blue team</div><div id="pl0"></div></div><div><div class="lab">Red team</div><div id="pl1"></div></div></div><div class="row foot"><button class="bt" id="lback">Leave</button><button class="bt" id="lteam">Switch team</button><button class="bt" id="lset">Match settings</button><button class="bt y" id="lgo">Start</button></div></div>
 <div id="hud" class="scr"><div class="sb"><i id="s0">0</i><b id="clk">0:00</b><i id="s1">0</i></div><div id="sub"></div><button class="bt" id="pause" aria-label="Pause">II</button><div id="fp"><button class="bt" id="fpr">Reset puck</button><button class="bt" id="fpg">Goalies: on</button><button class="bt" id="fpm">+ Teammate</button><button class="bt" id="fpb">+ Rival</button><button class="bt" id="fpx">Remove bot</button><button class="bt" id="fpd"></button></div><div id="toast" class="t" role="status"></div></div>
 <div id="pmod" class="scr mod"><div class="box"><div class="t" id="ptitle">Paused</div><button class="bt y" id="resume" data-esc>Resume</button><div class="row"><button class="bt" id="restart">Restart</button><button class="bt" id="pctl">Controls</button><button class="bt" id="pset">Settings</button></div><button class="bt r" id="quit">Quit</button></div></div>
@@ -1019,16 +1019,95 @@ function addBot(t){const n=M.ps.filter(p=>p.team===t).length;if(n>=3)return msg(
 $('fpm').onclick=()=>addBot(0);$('fpb').onclick=()=>addBot(1);
 $('fpx').onclick=()=>{const i=M.ps.length-1;if(i<1)return msg('No bots to remove');if(M.puck.h===i)resetPuck();for(const k of['last','prev','tgt'])if(M.puck[k]===i)M.puck[k]=-1;const q=views[i];grp.remove(q.v,q.r);dispose(q.v);views.pop();M.ps.pop()};
 $('fpd').onclick=()=>{M.cfg.diff=(M.cfg.diff+1)%4;$('fpd').textContent=DIFFS[M.cfg.diff]+' bots'};
-// ===== ONLINE ROOMS (Claude artifact rooms) =====
-// One player's device hosts: it runs the only simulation and publishes the whole state about 24 times a second.
+// ===== ONLINE LINK: phone to phone over WebRTC (PeerJS), for the web version =====
+// The host's device is the hub: everyone connects straight to it. Each side shares a small "presence" object
+// (name, skater, inputs, and for the host the whole game state); only the changed keys travel.
+// Two channels per friend: a reliable one for the lobby and rosters, and a fast one that may drop packets for
+// the 30-a-second game state and inputs, so one late packet never holds up the next.
+const LINK_V='rr-2'; // both phones must run the same build
+const LINK_ICE=[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']},{urls:'stun:stun.cloudflare.com:3478'},
+ // relays for when two networks won't connect directly (common on mobile data)
+ {urls:['turn:free.expressturn.com:3478?transport=udp','turn:free.expressturn.com:3478?transport=tcp'],username:'000000002111039322',credential:'drNnpN6ORgHNVCoFp1faGU6oq+A='},
+ {urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}];
+const linkLocal=()=>location.hash.includes('lp'); // #lp: a PeerJS server on this computer, for testing
+const linkOpts=()=>linkLocal()?{host:'127.0.0.1',port:9000,path:'/rr',debug:0,config:{iceServers:[]}}:{debug:0,config:{iceServers:LINK_ICE}};
+const linkId=code=>'rinkrumble-zm-'+code.toLowerCase();
+let linkLoad=null;
+const loadPeer=()=>linkLoad||(linkLoad=new Promise((res,rej)=>{if(window.Peer)return res();const s=document.createElement('script');s.src='peerjs.min.js';s.onload=()=>res();s.onerror=()=>{linkLoad=null;rej(new Error('load'))};document.head.appendChild(s)}));
+const MAXF=5; // friends per room: six skaters in all
+// Resolves to a room once linked, or rejects with: load, taken, nohost, link, ver, full, net
+function linkRoom(code,role){return new Promise((resolve,reject)=>{let done=false;
+ const ok=r=>{if(!done){done=true;clearTimeout(to);resolve(r)}},no=e=>{if(!done){done=true;clearTimeout(to);try{peer&&peer.destroy()}catch(_){}reject(e)}};
+ const me={peer:'',presence:{},sameTab:true,kind:'viewer'},others=new Map(),cbs=[],lost=[];let peer=null,ctrl=null,fast=null,gone=false;
+ const to=setTimeout(()=>no('link'),16000);let beat=0,heard=performance.now();
+ const pulse=()=>{if(gone)return clearInterval(beat);const now=performance.now();
+  if(role==='host'){for(const o of others.values()){put(o.c,{t:'k'});if(now-(o.heard||now)>8000)try{o.c.close()}catch(e){}}}
+  else{put(ctrl,{t:'k'});if(done&&now-heard>8000){others.clear();drop()}}};
+ const list=()=>[me,...others.values()].map(o=>({peer:o.peer,presence:o.presence,sameTab:o.sameTab,kind:'viewer'}));
+ const fire=()=>{if(gone)return;const c={peers:list()};for(const f of cbs.slice())try{f(c)}catch(e){console.error(e)}};
+ const drop=()=>{if(gone)return;gone=true;for(const f of lost.slice())try{f()}catch(e){}};
+ const merge=(o,d)=>{if(d&&typeof d==='object')for(const k in d)o.presence[k]=d[k]};
+ const put=(c,m)=>{try{if(c&&c.open){c.send(m);return true}}catch(e){}return false};
+ const room={peers:list,
+  onPeers(f,l){cbs.push(f);if(l)lost.push(l);setTimeout(()=>{if(!gone&&cbs.includes(f))try{f({peers:list()})}catch(e){console.error(e)}},0); // a new listener hears the room as it is now
+   return()=>{const i=cbs.indexOf(f);if(i>=0)cbs.splice(i,1);const j=lost.indexOf(l);if(j>=0)lost.splice(j,1)}},
+  presence(d){if(!d||typeof d!=='object')return Promise.resolve();merge(me,d);
+   const fastPart={},slowPart={};let nf=0,ns=0;for(const k in d){if(k==='s'||k==='i'){fastPart[k]=d[k];nf++}else{slowPart[k]=d[k];ns++}}
+   if(role==='host')for(const o of others.values()){if(nf&&!put(o.f,{t:'p',id:me.peer,d:fastPart}))put(o.c,{t:'p',id:me.peer,d:fastPart});if(ns)put(o.c,{t:'p',id:me.peer,d:slowPart})}
+   else{if(nf&&!put(fast,{t:'p',d:fastPart}))put(ctrl,{t:'p',d:fastPart});if(ns)put(ctrl,{t:'p',d:slowPart})}
+   return Promise.resolve()},
+  leave(){gone=true;clearInterval(beat);try{if(ctrl)ctrl.send({t:'bye'})}catch(e){}setTimeout(()=>{try{peer&&peer.destroy()}catch(e){}},150);return Promise.resolve()}};
+ loadPeer().then(()=>{if(done)return;
+  beat=setInterval(pulse,2000);
+  if(role==='host'){peer=new window.Peer(linkId(code),linkOpts());
+   peer.on('open',id=>{me.peer=id;ok(room)});
+   peer.on('error',e=>{if(!done)no(e.type==='unavailable-id'?'taken':'net');else if(e.type==='network'||e.type==='server-error')setTimeout(()=>{try{if(!gone&&peer.disconnected)peer.reconnect()}catch(_){}},2000)});
+   peer.on('disconnected',()=>setTimeout(()=>{try{if(!gone&&peer.disconnected&&!peer.destroyed)peer.reconnect()}catch(_){}},1000)); // only new friends need the server; games in progress carry on
+   const pend={};
+   peer.on('connection',c=>{
+    if(c.label==='fast'){c.on('open',()=>{const o=others.get(c.peer);if(o)o.f=c;else pend[c.peer]=c});c.on('data',m=>{const o=others.get(c.peer);if(o)o.heard=performance.now();if(o&&m&&m.t==='p'){merge(o,m.d);if(m.d&&m.d.i===undefined)fire()}});return}
+    c.on('data',m=>{if(!m||!m.t||gone)return;let o=others.get(c.peer);if(o)o.heard=performance.now();
+     if(m.t==='hello'){if(o)return;
+      if(m.v!==LINK_V){put(c,{t:'ver'});return setTimeout(()=>c.close(),500)}
+      if(others.size>=MAXF){put(c,{t:'full'});return setTimeout(()=>c.close(),500)}
+      o={peer:c.peer,presence:{},sameTab:false,c,f:pend[c.peer]||null};delete pend[c.peer];merge(o,m.d);others.set(c.peer,o);
+      const all={[me.peer]:me.presence};for(const q of others.values())if(q!==o)all[q.peer]=q.presence;put(c,{t:'hi',all});
+      for(const q of others.values())if(q!==o)put(q.c,{t:'p',id:o.peer,d:o.presence});fire();return}
+     if(!o)return;
+     if(m.t==='p'){merge(o,m.d);const rel={};let n=0;for(const k in m.d||{})if(k!=='i'){rel[k]=m.d[k];n++}
+      if(n){for(const q of others.values())if(q!==o)put(q.c,{t:'p',id:o.peer,d:rel});fire()}}
+     else if(m.t==='bye')c.close()});
+    c.on('close',()=>{if(!others.has(c.peer)||others.get(c.peer).c!==c)return;others.delete(c.peer);for(const q of others.values())put(q.c,{t:'x',id:c.peer});fire()});
+    c.on('error',()=>{})})}
+  else{peer=new window.Peer(undefined,linkOpts());
+   peer.on('error',e=>no(e.type==='peer-unavailable'?'nohost':'net'));
+   peer.on('open',id=>{me.peer=id;
+    ctrl=peer.connect(linkId(code),{reliable:true,serialization:'json',label:'ctrl'});
+    ctrl.on('open',()=>{put(ctrl,{t:'hello',v:LINK_V,d:me.presence});
+     try{const f=peer.connect(linkId(code),{reliable:false,serialization:'json',label:'fast'});f.on('open',()=>{fast=f});f.on('data',m=>onHost(m));f.on('close',()=>{if(fast===f)fast=null})}catch(e){}});
+    ctrl.on('data',m=>onHost(m));
+    ctrl.on('close',()=>{if(!done)no('nohost');else{others.clear();drop()}})})}
+ },()=>no('load'));
+ function onHost(m){if(!m||!m.t||gone)return;heard=performance.now();
+  if(m.t==='hi'){for(const id in m.all||{})others.set(id,{peer:id,presence:m.all[id]||{},sameTab:false});ok(room);fire()}
+  else if(m.t==='ver')no('ver');else if(m.t==='full')no('full');
+  else if(m.t==='p'){let o=others.get(m.id);if(!o){o={peer:m.id,presence:{},sameTab:false};others.set(m.id,o)}merge(o,m.d);fire()}
+  else if(m.t==='x'){others.delete(m.id);fire()}}
+})}
+// ===== ONLINE ROOMS =====
+// Inside Claude this uses artifact rooms; everywhere else, the phone-to-phone link in link.js. Both look the same here.
+// One player's device hosts: it runs the only simulation and publishes the whole state 30 times a second.
 // Everyone else publishes their inputs, draws the host's state, and predicts only their own skating.
 let R=null,lobbyTeam=0;const roomP=(async()=>{try{return window.claude&&claude.use?await claude.use('room'):null}catch(e){return null}})();roomP.then(r=>R=r);
 const nm=s=>(typeof s==='string'?s:'').replace(/[^\p{L}\p{N} _.-]/gu,'').slice(0,10)||'Friend',f2=v=>Math.round(v*100)/100;
 const myCard=()=>({n:nick||(net.role==='host'?'Host':'Friend'),c:hero,t:lobbyTeam,k:[look.stick,look.hat]}),cardK=k=>Array.isArray(k)?[num(k[0],0,5)|0,num(k[1],0,5)|0]:[0,0];
 function sendMe(){if(net&&net.room)net.room.presence(myCard()).catch(()=>{})}
-async function getRoom(){if(R)return R;msg('Connecting…',9000);const r=await Promise.race([roomP,new Promise(f=>setTimeout(()=>f(null),9000))]);msg(r?'Connected':'Friends mode only works in the Claude version of the game, signed in. Everything else works here.',r?800:5000);return r}
+async function getRoom(){if(R)return R;return Promise.race([roomP,new Promise(f=>setTimeout(()=>f(null),window.claude?6000:50))])}
+const LINKERR={load:'Couldn’t load online play. Check your connection.',nohost:'No game with that code. Check it and try again.',link:'Found the game but couldn’t link up. Check you both have signal, or try the same Wi-Fi.',ver:'You and the host have different versions. Reload the game on both devices.',full:'That game is full.',net:'Couldn’t reach the online server. Check your connection.',taken:'That code is in use.'};
 let entering=false;
-async function enter(code,role){if(net||entering)return;entering=true;try{const r=await getRoom();if(!r||net)return;let room;try{room=await r.join('g-'+code.toLowerCase())}catch(e){return msg('Couldn’t join that room. Try again.')}
+async function enter(code,role){if(net||entering)return;entering=true;try{msg(role==='host'?'Opening a room…':'Joining '+code.toUpperCase()+'…',20000);const r=await getRoom();if(net)return;let room;
+ try{room=r?await r.join('g-'+code.toLowerCase()):await linkRoom(code,role)}catch(e){if(e==='taken'&&role==='host'){entering=false;return await enter(newCode(),role)}return msg(LINKERR[e]||'Couldn’t join that room. Try again.',5000)}
+ $('msg').style.display='none';if(net){room.leave();return}
  const N=net={role,room,code:code.toUpperCase(),host:null,seq:0,acts:[],seen:{},mid:0,evq:0,sendT:0,age:0};lobbyTeam=role==='host'?0:1;if(role==='client')store.set('room',N.code);
  N.off=room.onPeers(c=>{if(net!==N)return;if(N.role==='client')fromHost(N,c);else if(mode==='match')hostRoster();if(mode==='lobby')drawLobby()},()=>{if(net===N){msg('Connection lost.');goHome()}});
  room.presence({...myCard(),...(role==='host'?{h:1}:{})}).catch(()=>{});mode='lobby';show('lobby');drawLobby();
@@ -1037,12 +1116,14 @@ function fromHost(N,c){if(!N.host){const h=c.peers.find(p=>p.presence.h===1&&!p.
  const h=N.host&&c.peers.find(p=>p.peer===N.host);
  if(h){if(N.lost){clearTimeout(N.lost);N.lost=0;msg('Host is back',1200)}recv(h.presence)}
  else if(N.host&&!N.lost){msg('Lost the host. Waiting…',6000);N.lost=setTimeout(()=>{if(net===N){msg('The host left the game.');goHome()}},6000)}}
+addEventListener('pagehide',()=>{if(net)try{net.room.leave()}catch(e){}}); // closing the page says goodbye at once
 function leaveNet(){const n=net;net=null;clearTimeout(n.lost);try{n.off&&n.off();n.room.leave().catch(()=>{})}catch(e){}}
 const peersIn=()=>net.room.peers().filter(p=>p.kind==='viewer'&&typeof p.presence.n==='string');
 function drawLobby(){if(!net)return;$('code').textContent=net.code;const host=net.role==='host',ps=peersIn();$('lh').textContent=host?'Friends tap Friends and enter this code.':net.host?'Waiting for the host to start…':'Looking for the host…';
  for(const t of[0,1]){const b=$('pl'+t);b.textContent='';for(const p of ps.filter(p=>(p.presence.t?1:0)===t)){const d=el('div','pl t'+t);d.append(el('span','',nm(p.presence.n)+(p.sameTab?' (you)':'')),el('span','',HEROES[num(p.presence.c,0,5)|0].name));b.append(d)}if(!b.children.length)b.append(el('div','hint','Bots'))}
  $('lgo').style.display=$('lset').style.display=host?'':'none'}
-$('fhost').onclick=()=>enter(Array.from({length:4},()=>'ABCDEFGHJKMNPQRSTUVWXYZ'[Math.floor(rnd(23))]).join(''),'host');
+const newCode=()=>Array.from({length:4},()=>'ABCDEFGHJKMNPQRSTUVWXYZ'[Math.floor(rnd(23))]).join('');
+$('fhost').onclick=()=>enter(newCode(),'host');
 $('fjoin').onclick=()=>{const c=$('jc').value.trim().toUpperCase();/^[A-Z]{4}$/.test(c)?enter(c,'client'):msg('Codes are 4 letters.')};
 $('jc').value=String(store.get('room','')).slice(0,4);$('jc').onkeydown=e=>{if(e.key==='Enter')$('fjoin').click()};
 $('lteam').onclick=()=>{lobbyTeam=1-lobbyTeam;sendMe();setTimeout(drawLobby,60)};$('lset').onclick=openCustom;$('lback').onclick=goHome;$('lgo').onclick=()=>hostStart();
@@ -1062,7 +1143,7 @@ function hostNet(dt){for(const q of net.room.peers()){if(q.sameTab)continue;cons
   if(net.seen[q.peer]===undefined||i.m!==M.id){net.seen[q.peer]=mx;continue}
   for(const a of as)if(Array.isArray(a)&&a[0]>net.seen[q.peer]&&['shot','pass','deke','poke','fake','gadget','super'].includes(a[1])){if(a[1]==='shot'&&Number.isFinite(a[4])&&M.puck.h===p.i){p.ch=cl(a[4],p.ch-.25,p.ch+.1);p.spin=num(a[6],-3,3)}p.acts.push({t:a[1],x:num(a[2],-1,1),z:num(a[3],-1,1),hi:num(a[5],0,1)})}
   net.seen[q.peer]=Math.max(net.seen[q.peer],mx)}
- net.sendT-=dt;if(net.sendT>0)return;net.sendT=1/24;const k=M.puck;
+ net.sendT-=dt;if(net.sendT>0)return;net.sendT=Math.max(0,net.sendT+1/30);const k=M.puck;
  net.room.presence({s:{id:M.id,n:net.sn=(net.sn||0)+1,h:M.ph,c:Math.ceil(M.clock),d:M.dur|0,o:M.ot,sc:M.sc,w:M.win,lg:M.lastGoal??-1,k:[k.x,k.z,k.vx,k.vz,k.h,k.hot>0?1:0,k.y,k.pass,k.sh>0?1:0].map(f2),p:M.ps.map(p=>[p.x,p.z,p.vx,p.vz,Math.atan2(p.fx,p.fz),...PF.map(n=>p[n])].map(f2)),g:M.gs.map(g=>[g.x,g.vx,g.z,g.dn,g.n].map(f2)),e:M.evs.slice(-9)}}).catch(()=>{})}
 // ----- client side -----
 function recv(h){const g=h.g,s=h.s;
@@ -1083,7 +1164,7 @@ function clientStep(dt){net.age+=dt;if(net.age>2.5&&!net.stale&&M.ph!=='end'){ne
  const ex=Math.min(net.age,.15),f=1-Math.exp(-15*dt),k=M.puck;
  if(me){readIn();const I=me.in;if(I.hold&&k.h===me.i)me.ch+=dt/.85;else{me.ch=0;me.spin=0}aimSpin(me,dt);
   while(queue.length){const a=queue.shift();net.acts.push([++net.seq,a.t,f2(a.x||0),f2(a.z||0),f2(a.t==='shot'?me.lastCh||0:0),f2(a.hi||0),f2(a.t==='shot'?me.lastSp||0:0)]);if(net.acts.length>5)net.acts.shift()}
-  me.lastCh=me.ch;me.lastSp=me.spin;net.sendT-=dt;if(net.sendT<=0){net.sendT=1/24;net.room.presence({i:{x:f2(I.mx),z:f2(I.mz),h:I.hold,r:I.sp,u:f2(I.ax),v:f2(I.az),a:net.acts,m:M.id}}).catch(()=>{})}}else queue=[];
+  me.lastCh=me.ch;me.lastSp=me.spin;net.sendT-=dt;if(net.sendT<=0){net.sendT=Math.max(0,net.sendT+1/30);net.room.presence({i:{x:f2(I.mx),z:f2(I.mz),h:I.hold,r:I.sp,u:f2(I.ax),v:f2(I.az),a:net.acts,m:M.id}}).catch(()=>{})}}else queue=[];
  for(const p of M.ps){const n=p.net;if(p.sw>0)p.sw-=dt;if(!n)continue;const tx=n.x+n.vx*ex,tz=n.z+n.vz*ex;
   if(p===me&&M.ph==='play'&&p.dk<=0&&p.pk<=0){const q=onEv;onEv=()=>{};moveP(p,dt);onEv=q;const d=hyp(tx-p.x,tz-p.z),c=d>4?1:1-Math.exp(-(d>1.5?7:3.5)*dt);p.x+=(tx-p.x)*c;p.z+=(tz-p.z)*c}
   else{const c=hyp(tx-p.x,tz-p.z)>5?1:f;p.x+=(tx-p.x)*c;p.z+=(tz-p.z)*c;if(p===me){p.vx=n.vx;p.vz=n.vz}const a=Math.atan2(p.fx,p.fz),d=((n.f-a+Math.PI*3)%TAU)-Math.PI,na=a+d*f;p.fx=Math.sin(na);p.fz=Math.cos(na)}}

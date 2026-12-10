@@ -1,13 +1,17 @@
-// ===== ONLINE ROOMS (Claude artifact rooms) =====
-// One player's device hosts: it runs the only simulation and publishes the whole state about 24 times a second.
+// ===== ONLINE ROOMS =====
+// Inside Claude this uses artifact rooms; everywhere else, the phone-to-phone link in link.js. Both look the same here.
+// One player's device hosts: it runs the only simulation and publishes the whole state 30 times a second.
 // Everyone else publishes their inputs, draws the host's state, and predicts only their own skating.
 let R=null,lobbyTeam=0;const roomP=(async()=>{try{return window.claude&&claude.use?await claude.use('room'):null}catch(e){return null}})();roomP.then(r=>R=r);
 const nm=s=>(typeof s==='string'?s:'').replace(/[^\p{L}\p{N} _.-]/gu,'').slice(0,10)||'Friend',f2=v=>Math.round(v*100)/100;
 const myCard=()=>({n:nick||(net.role==='host'?'Host':'Friend'),c:hero,t:lobbyTeam,k:[look.stick,look.hat]}),cardK=k=>Array.isArray(k)?[num(k[0],0,5)|0,num(k[1],0,5)|0]:[0,0];
 function sendMe(){if(net&&net.room)net.room.presence(myCard()).catch(()=>{})}
-async function getRoom(){if(R)return R;msg('Connecting…',9000);const r=await Promise.race([roomP,new Promise(f=>setTimeout(()=>f(null),9000))]);msg(r?'Connected':'Friends mode only works in the Claude version of the game, signed in. Everything else works here.',r?800:5000);return r}
+async function getRoom(){if(R)return R;return Promise.race([roomP,new Promise(f=>setTimeout(()=>f(null),window.claude?6000:50))])}
+const LINKERR={load:'Couldn’t load online play. Check your connection.',nohost:'No game with that code. Check it and try again.',link:'Found the game but couldn’t link up. Check you both have signal, or try the same Wi-Fi.',ver:'You and the host have different versions. Reload the game on both devices.',full:'That game is full.',net:'Couldn’t reach the online server. Check your connection.',taken:'That code is in use.'};
 let entering=false;
-async function enter(code,role){if(net||entering)return;entering=true;try{const r=await getRoom();if(!r||net)return;let room;try{room=await r.join('g-'+code.toLowerCase())}catch(e){return msg('Couldn’t join that room. Try again.')}
+async function enter(code,role){if(net||entering)return;entering=true;try{msg(role==='host'?'Opening a room…':'Joining '+code.toUpperCase()+'…',20000);const r=await getRoom();if(net)return;let room;
+ try{room=r?await r.join('g-'+code.toLowerCase()):await linkRoom(code,role)}catch(e){if(e==='taken'&&role==='host'){entering=false;return await enter(newCode(),role)}return msg(LINKERR[e]||'Couldn’t join that room. Try again.',5000)}
+ $('msg').style.display='none';if(net){room.leave();return}
  const N=net={role,room,code:code.toUpperCase(),host:null,seq:0,acts:[],seen:{},mid:0,evq:0,sendT:0,age:0};lobbyTeam=role==='host'?0:1;if(role==='client')store.set('room',N.code);
  N.off=room.onPeers(c=>{if(net!==N)return;if(N.role==='client')fromHost(N,c);else if(mode==='match')hostRoster();if(mode==='lobby')drawLobby()},()=>{if(net===N){msg('Connection lost.');goHome()}});
  room.presence({...myCard(),...(role==='host'?{h:1}:{})}).catch(()=>{});mode='lobby';show('lobby');drawLobby();
@@ -16,12 +20,14 @@ function fromHost(N,c){if(!N.host){const h=c.peers.find(p=>p.presence.h===1&&!p.
  const h=N.host&&c.peers.find(p=>p.peer===N.host);
  if(h){if(N.lost){clearTimeout(N.lost);N.lost=0;msg('Host is back',1200)}recv(h.presence)}
  else if(N.host&&!N.lost){msg('Lost the host. Waiting…',6000);N.lost=setTimeout(()=>{if(net===N){msg('The host left the game.');goHome()}},6000)}}
+addEventListener('pagehide',()=>{if(net)try{net.room.leave()}catch(e){}}); // closing the page says goodbye at once
 function leaveNet(){const n=net;net=null;clearTimeout(n.lost);try{n.off&&n.off();n.room.leave().catch(()=>{})}catch(e){}}
 const peersIn=()=>net.room.peers().filter(p=>p.kind==='viewer'&&typeof p.presence.n==='string');
 function drawLobby(){if(!net)return;$('code').textContent=net.code;const host=net.role==='host',ps=peersIn();$('lh').textContent=host?'Friends tap Friends and enter this code.':net.host?'Waiting for the host to start…':'Looking for the host…';
  for(const t of[0,1]){const b=$('pl'+t);b.textContent='';for(const p of ps.filter(p=>(p.presence.t?1:0)===t)){const d=el('div','pl t'+t);d.append(el('span','',nm(p.presence.n)+(p.sameTab?' (you)':'')),el('span','',HEROES[num(p.presence.c,0,5)|0].name));b.append(d)}if(!b.children.length)b.append(el('div','hint','Bots'))}
  $('lgo').style.display=$('lset').style.display=host?'':'none'}
-$('fhost').onclick=()=>enter(Array.from({length:4},()=>'ABCDEFGHJKMNPQRSTUVWXYZ'[Math.floor(rnd(23))]).join(''),'host');
+const newCode=()=>Array.from({length:4},()=>'ABCDEFGHJKMNPQRSTUVWXYZ'[Math.floor(rnd(23))]).join('');
+$('fhost').onclick=()=>enter(newCode(),'host');
 $('fjoin').onclick=()=>{const c=$('jc').value.trim().toUpperCase();/^[A-Z]{4}$/.test(c)?enter(c,'client'):msg('Codes are 4 letters.')};
 $('jc').value=String(store.get('room','')).slice(0,4);$('jc').onkeydown=e=>{if(e.key==='Enter')$('fjoin').click()};
 $('lteam').onclick=()=>{lobbyTeam=1-lobbyTeam;sendMe();setTimeout(drawLobby,60)};$('lset').onclick=openCustom;$('lback').onclick=goHome;$('lgo').onclick=()=>hostStart();
@@ -41,7 +47,7 @@ function hostNet(dt){for(const q of net.room.peers()){if(q.sameTab)continue;cons
   if(net.seen[q.peer]===undefined||i.m!==M.id){net.seen[q.peer]=mx;continue}
   for(const a of as)if(Array.isArray(a)&&a[0]>net.seen[q.peer]&&['shot','pass','deke','poke','fake','gadget','super'].includes(a[1])){if(a[1]==='shot'&&Number.isFinite(a[4])&&M.puck.h===p.i){p.ch=cl(a[4],p.ch-.25,p.ch+.1);p.spin=num(a[6],-3,3)}p.acts.push({t:a[1],x:num(a[2],-1,1),z:num(a[3],-1,1),hi:num(a[5],0,1)})}
   net.seen[q.peer]=Math.max(net.seen[q.peer],mx)}
- net.sendT-=dt;if(net.sendT>0)return;net.sendT=1/24;const k=M.puck;
+ net.sendT-=dt;if(net.sendT>0)return;net.sendT=Math.max(0,net.sendT+1/30);const k=M.puck;
  net.room.presence({s:{id:M.id,n:net.sn=(net.sn||0)+1,h:M.ph,c:Math.ceil(M.clock),d:M.dur|0,o:M.ot,sc:M.sc,w:M.win,lg:M.lastGoal??-1,k:[k.x,k.z,k.vx,k.vz,k.h,k.hot>0?1:0,k.y,k.pass,k.sh>0?1:0].map(f2),p:M.ps.map(p=>[p.x,p.z,p.vx,p.vz,Math.atan2(p.fx,p.fz),...PF.map(n=>p[n])].map(f2)),g:M.gs.map(g=>[g.x,g.vx,g.z,g.dn,g.n].map(f2)),e:M.evs.slice(-9)}}).catch(()=>{})}
 // ----- client side -----
 function recv(h){const g=h.g,s=h.s;
@@ -62,7 +68,7 @@ function clientStep(dt){net.age+=dt;if(net.age>2.5&&!net.stale&&M.ph!=='end'){ne
  const ex=Math.min(net.age,.15),f=1-Math.exp(-15*dt),k=M.puck;
  if(me){readIn();const I=me.in;if(I.hold&&k.h===me.i)me.ch+=dt/.85;else{me.ch=0;me.spin=0}aimSpin(me,dt);
   while(queue.length){const a=queue.shift();net.acts.push([++net.seq,a.t,f2(a.x||0),f2(a.z||0),f2(a.t==='shot'?me.lastCh||0:0),f2(a.hi||0),f2(a.t==='shot'?me.lastSp||0:0)]);if(net.acts.length>5)net.acts.shift()}
-  me.lastCh=me.ch;me.lastSp=me.spin;net.sendT-=dt;if(net.sendT<=0){net.sendT=1/24;net.room.presence({i:{x:f2(I.mx),z:f2(I.mz),h:I.hold,r:I.sp,u:f2(I.ax),v:f2(I.az),a:net.acts,m:M.id}}).catch(()=>{})}}else queue=[];
+  me.lastCh=me.ch;me.lastSp=me.spin;net.sendT-=dt;if(net.sendT<=0){net.sendT=Math.max(0,net.sendT+1/30);net.room.presence({i:{x:f2(I.mx),z:f2(I.mz),h:I.hold,r:I.sp,u:f2(I.ax),v:f2(I.az),a:net.acts,m:M.id}}).catch(()=>{})}}else queue=[];
  for(const p of M.ps){const n=p.net;if(p.sw>0)p.sw-=dt;if(!n)continue;const tx=n.x+n.vx*ex,tz=n.z+n.vz*ex;
   if(p===me&&M.ph==='play'&&p.dk<=0&&p.pk<=0){const q=onEv;onEv=()=>{};moveP(p,dt);onEv=q;const d=hyp(tx-p.x,tz-p.z),c=d>4?1:1-Math.exp(-(d>1.5?7:3.5)*dt);p.x+=(tx-p.x)*c;p.z+=(tz-p.z)*c}
   else{const c=hyp(tx-p.x,tz-p.z)>5?1:f;p.x+=(tx-p.x)*c;p.z+=(tz-p.z)*c;if(p===me){p.vx=n.vx;p.vz=n.vz}const a=Math.atan2(p.fx,p.fz),d=((n.f-a+Math.PI*3)%TAU)-Math.PI,na=a+d*f;p.fx=Math.sin(na);p.fz=Math.cos(na)}}
